@@ -1,6 +1,6 @@
 # Zählerablesung (Kleingartenverein)
 
-**Version 2026-12-30_1.36 Beta**
+**Version 2026-12-30_1.37 Beta**
 
 Web-App zur Zählerablesung (Wasser- und Stromzähler) pro Garten (ca. 100 Gärten).
 Zählernummer und Zählerstand werden lokal per OCR (Tesseract) vorgeschlagen, vom Nutzer bestätigt
@@ -89,20 +89,20 @@ Vorstand, Wasserwarte und Stromwart melden sich weiterhin über das Menü (☰) 
 - **Pächter (derzeit deaktiviert):** Die Anmeldung mit Gartennummer und PIN ist vorübergehend abgeschaltet.
   Die Startseite zeigt eine leere Seite, die später mit Infos befüllt werden kann; `/upload` ist nur für Vorstand und Wasserwarte nutzbar.
 - **Vorstand:** `/admin`: Ablesungen ansehen und löschen, Fotos öffnen, Wasserablesungen für jeden Garten in drei Arten erfassen
-  ("Wasser: Jahresablesung erfassen", "Wasser: Zwischenablesung", "Wasser: Zwischenablesung informativ"; Art `J`, `Z`, `ZI`),
-  Stromablesungen ebenso ("Strom: Jahresablesung erfassen", "Strom: Zwischenablesung", "Strom: Zwischenablesung informativ"),
+  ("Wasser: Jahresablesung rechnungsrelevant erfassen", "Wasser: Zwischenablesung rechnungsrelevant", "Wasser: Zwischenablesung informativ"; Art `J`, `Z`, `ZI`),
+  Stromablesungen ebenso ("Strom: Jahresablesung rechnungsrelevant erfassen", "Strom: Zwischenablesung rechnungsrelevant", "Strom: Zwischenablesung informativ"),
   Wasser- und Stromdaten exportieren ("Wasser-CSV-Export" bzw. "Strom-CSV-Export"), Zählernummern pflegen und die Stromwart-PIN setzen.
 - **Garten anlegen / ändern (nur Vorstand):** Die vier Beschriftungen **Gartennummer**, **Stromzählernummer**, **Wasserzählernummer**
   und **Neue PIN (leer = unverändert)** stehen jeweils über den Textboxen. Sobald eine Gartennummer eingegeben wird, lädt die Seite
   automatisch die vorhandenen Zählernummern und den PIN-Status (PIN gesetzt / nicht gesetzt). Beim Speichern werden nur geänderte
   Felder geschrieben; bleiben die Felder unverändert, ändert sich nichts.
-- Die CSV-Dateien enthalten nur vier Spalten: **Zählernummer**, **Ablesedatum**, **Art** und **Zählerstand** (Semikolon, Dezimalkomma, UTF-8 mit BOM). Spaltennamen: `Wasserzaehlernummer`, `Ablesedatum`, `Art`, `Wasserzaehlerstand_m3` bzw. `Stromzaehlernummer`, `Ablesedatum`, `Art`, `Stromzaehlerstand_kWh`. Dateinamen: `Wasserablesungen_<Datum>.csv` bzw. `Stromablesungen_<Datum>.csv`. Sie lassen sich direkt in deutschem Excel/LibreOffice öffnen.
+- Die CSV-Dateien enthalten nur vier Spalten: **Zählernummer**, **Ablesedatum**, **Art** und **Zählerstand** (Semikolon, Dezimalkomma, UTF-8 mit BOM). Spaltennamen: `Wasserzaehlernummer`, `Ablesedatum`, `Art`, `Wasserzaehlerstand_m3` bzw. `Stromzaehlernummer`, `Ablesedatum`, `Art`, `Stromzaehlerstand_kWh`. In der Spalte **Art** stehen `J` = Jahresablesung rechnungsrelevant, `Z` = Zwischenablesung rechnungsrelevant oder `ZI` = Zwischenablesung informativ. Dateinamen: `Wasserablesungen_<Datum>.csv` bzw. `Stromablesungen_<Datum>.csv`. Sie lassen sich direkt in deutschem Excel/LibreOffice öffnen.
 - Hinweise des Systems (Zählernummer weicht ab, Zählerstand kleiner als zuvor) erscheinen nach dem Speichern.
-- **Garten beim Erfassen:** Auf den drei Wasser-Seiten **Jahresablesung erfassen**, **Zwischenablesung** und **Zwischenablesung informativ** sowie den drei Strom-Seiten **Jahresablesung erfassen**, **Zwischenablesung** und **Zwischenablesung informativ** ist das Gartenfeld ein reines Eingabefeld. Die Gartennummer wird direkt eingetippt (z. B. `12`, `12a`, `1C`).
+- **Garten beim Erfassen:** Auf den drei Wasser-Seiten **Jahresablesung rechnungsrelevant erfassen**, **Zwischenablesung rechnungsrelevant** und **Zwischenablesung informativ** sowie den drei Strom-Seiten **Jahresablesung rechnungsrelevant erfassen**, **Zwischenablesung rechnungsrelevant** und **Zwischenablesung informativ** ist das Gartenfeld ein reines Eingabefeld. Die Gartennummer wird direkt eingetippt (z. B. `12`, `12a`, `1C`).
 - **Unbekannte Gartennummer anlegen:** Ist eine Gartennummer beim Erfassen unbekannt, erscheint auf der Erfassungsseite die Meldung mit der Eingabe und ein Bereich **Garten … anlegen**. Wasserwarte können so Gärten bei der Wasserablesung anlegen, der Stromwart bei den Stromablesungen, der Vorstand bei beiden. Die passende Zählernummer kann optional mitgegeben werden. Eine Pächter-PIN wird nicht gesetzt; der Vorstand kann sie später vergeben.
 - **Stromzählernummer hinterlegen:** Meldet die App beim Erfassen einer Stromablesung, dass für einen Garten keine Stromzählernummer hinterlegt oder die eingetippte Nummer keinem Garten zugeordnet ist, kann der Stromwart (und der Vorstand) die Nummer direkt mitnehmen: Häkchen **Stromzählernummer im Garten hinterlegen** beim Speichern setzen oder die Nummer auf **Letzte Stromzählerstände** im Bereich **Stromzählernummer im Garten hinterlegen** eintragen. Eine Nummer, die bereits zu einem anderen Garten gehört, wird nicht übernommen.
 - **Wasserzählernummer hinterlegen:** Meldet die App beim Erfassen einer Wasserablesung, dass für einen Garten keine Wasserzählernummer hinterlegt oder die eingetippte Nummer keinem Garten zugeordnet ist, kann der Wasserwart (und der Vorstand) die Nummer direkt mitnehmen: Häkchen **Wasserzählernummer im Garten hinterlegen** beim Speichern setzen oder die Nummer auf **Letzte Wasserzählerstände** im Bereich **Wasserzählernummer im Garten hinterlegen** eintragen. Eine Nummer, die bereits zu einem anderen Garten gehört, wird nicht übernommen.
-- **Wasserablesung von Hand:** Auf den Wasser-Seiten (**Jahresablesung erfassen**, **Zwischenablesung**, **Zwischenablesung informativ**) gibt es neben dem Foto-Weg den Bereich **Von Hand eingeben** (Garten, Zählernummer optional mit Häkchen **Wasserzählernummer im Garten hinterlegen**, Zählerstand in m³, Datum, Notiz). Eine hinterlegte Wasserzählernummer wird beim Eintippen der Gartennummer automatisch übernommen. Ablesungen ohne Foto werden gespeichert, auf Unstimmigkeiten geprüft und im Vorstand mit Foto `–` angezeigt. Unten auf der Seite steht der Button **Letzte Wasserzählerstände**.
+- **Wasserablesung von Hand:** Auf den Wasser-Seiten (**Jahresablesung rechnungsrelevant erfassen**, **Zwischenablesung rechnungsrelevant**, **Zwischenablesung informativ**) gibt es neben dem Foto-Weg den Bereich **Von Hand eingeben** (Garten, Zählernummer optional mit Häkchen **Wasserzählernummer im Garten hinterlegen**, Zählerstand in m³, Datum, Notiz). Eine hinterlegte Wasserzählernummer wird beim Eintippen der Gartennummer automatisch übernommen. Ablesungen ohne Foto werden gespeichert, auf Unstimmigkeiten geprüft und im Vorstand mit Foto `–` angezeigt. Unten auf der Seite steht der Button **Letzte Wasserzählerstände**.
 - **Menü:** Oben links (☰) öffnet sich das Menü, auch auf der Startseite. Dort führen die Einträge **Wasserwart**, **Stromwart** und **Vorstand** zu den jeweiligen Anmeldungen. Nach der Anmeldung enthält das Menü die wichtigsten Seiten und den Button **Abmelden**.
 - **Zählernummer vor dem Foto:** Auf der Upload-Seite kann die Zählernummer optional von Hand eingetragen werden; eine hinterlegte Zählernummer wird beim Eintippen der Gartennummer automatisch übernommen. Sie hat Vorrang vor der automatischen Erkennung.
 - **Kontrolle beim Erfassen (nur Vorstand):** Die Prüfseite zeigt die hinterlegte Zählernummer und die letzte Ablesung des Gartens. Weicht die Zählernummer ab, sucht die App sie in der Datenbank und nennt den passenden Garten (die Prüfung läuft auch live beim Tippen). Pächter sehen nur den Hinweis, dass die Nummer nicht zu ihrem Garten passt, keine Daten anderer Gärten.
@@ -115,7 +115,7 @@ Zwei Wasserwarte können nicht dieselbe PIN haben. Wird eine PIN geändert oder 
 
 Jeder Wasserwart kann:
 
-- für **alle Gärten** Wasserablesungen in drei Arten erfassen: **Jahresablesung erfassen** (Art `J`), **Zwischenablesung** (Art `Z`) und
+- für **alle Gärten** Wasserablesungen in drei Arten erfassen: **Jahresablesung rechnungsrelevant erfassen** (Art `J`), **Zwischenablesung rechnungsrelevant** (Art `Z`) und
   **Zwischenablesung informativ** (Art `ZI`), jeweils mit Foto (OCR, mit Bestätigungsseite) oder von Hand
   (inklusive Kontrollbox und Prüfung der Zählernummer wie beim Vorstand),
 - die Seite **Letzte Wasserzählerstände** öffnen: pro Garten Zählernummer, letzter Stand, Datum, Art (`J`, `Z` oder `ZI`) und Foto, mit Suchfeld,
@@ -123,10 +123,10 @@ Jeder Wasserwart kann:
   (Foto oder von Hand) oder auf **Letzte Wasserzählerstände** im Bereich **Wasserzählernummer im Garten hinterlegen**. Eine Nummer, die bereits zu einem anderen Garten gehört, wird nicht übernommen,
 - unbekannte Gartennummern beim Erfassen direkt anlegen (Garten mit optionaler Wasserzählernummer; Pächter-PIN setzt der Vorstand).
 
-Wasserablesungen werden wie Stromablesungen mit Art gespeichert (`readings.art`: `J` = Jahresablesung, `Z` = Zwischenablesung,
-`ZI` = Zwischenablesung informativ; bei Einträgen aus älteren Versionen leer). Die Art bleibt beim Foto-Weg, bei der Handeingabe,
-bei Fehlermeldungen und beim Anlegen unbekannter Gärten erhalten und erscheint in **Letzte Wasserzählerstände** sowie in der
-Vorstandstabelle **Letzte Ablesungen**.
+Wasserablesungen werden wie Stromablesungen in der gemeinsamen Tabelle `readings` mit `metertype='Wasser'` und Art gespeichert
+(`readings.art`: `J` = Jahresablesung rechnungsrelevant, `Z` = Zwischenablesung rechnungsrelevant, `ZI` = Zwischenablesung informativ;
+bei Einträgen aus älteren Versionen leer). Die Art bleibt beim Foto-Weg, bei der Handeingabe, bei Fehlermeldungen und beim Anlegen
+unbekannter Gärten erhalten und erscheint in **Letzte Wasserzählerstände** sowie in der Vorstandstabelle **Letzte Ablesungen**.
 
 Wasserwarte können **nichts löschen**, Gartennummern oder Pächter-PINs nicht ändern, nicht exportieren und keine Backups laden.
 
@@ -153,7 +153,7 @@ Wird die PIN geändert oder gesperrt, ist der Stromwart sofort abgemeldet.
 Der Stromwart kann:
 
 - die Seite **Letzte Stromzählerstände** (`/stromwart`) öffnen: pro Garten Stromzählernummer, letzter Stand (kWh), Datum, Art (`J`, `Z` oder `ZI`) und Foto, mit Suchfeld,
-- für **alle Gärten** Stromablesungen in drei Arten erfassen: **Jahresablesung erfassen** (Art `J`), **Zwischenablesung** (Art `Z`) und
+- für **alle Gärten** Stromablesungen in drei Arten erfassen: **Jahresablesung rechnungsrelevant erfassen** (Art `J`), **Zwischenablesung rechnungsrelevant** (Art `Z`) und
   **Zwischenablesung informativ** (Art `ZI`), jeweils mit Foto (OCR wie beim Wasserzähler, mit Bestätigungsseite) oder von Hand
   (Garten, Stromzählernummer optional, Stand in kWh, Datum, Notiz). Die Gartennummer wird ins Gartenfeld eingetippt
   (z. B. `1a`, `1C`; Groß-/Kleinschreibung egal); eine bekannte Stromzählernummer wird automatisch ins Formular übernommen. Gartennummern mit Buchstaben wie
@@ -164,10 +164,12 @@ Der Stromwart kann:
 - **nichts löschen**, Gartennummern, Wasserzählernummern oder Pächter-PINs nicht ändern, nicht exportieren und keine Backups laden.
 
 Die Stromzähler gehören zu denselben Gärten wie die Wasserzähler. Jeder Garten kann eine eigene **Stromzählernummer** haben
-(Feld "Stromzählernummer" im Vorstandsbereich). Die Datenbank wird beim Start automatisch erweitert: Tabelle `strom_readings`
-für die Stromablesungen mit Spalte `strom_readings.art` und Spalte `readings.art` für Wasserablesungen (`J` = Jahresablesung, `Z` = Zwischenablesung,
-`ZI` = Zwischenablesung informativ; bei Einträgen aus älteren Versionen leer), Spalte `gardens.strom_meter_no` für die Stromzählernummer und Spalte `photo_meta.kind`
-(`wasser`/`strom`) zur Trennung der Fotos. Bestehende Gartennummern werden beim Start einheitlich normalisiert (klein, ohne Leerzeichen und führende Nullen;
+(Feld "Stromzählernummer" im Vorstandsbereich). Wasser- und Stromablesungen stehen gemeinsam in der Tabelle `readings`:
+`metertype` enthält `Wasser` oder `Strom`, `art` enthält `J` (Jahresablesung rechnungsrelevant), `Z` (Zwischenablesung rechnungsrelevant)
+oder `ZI` (Zwischenablesung informativ). Bei Einträgen aus älteren Versionen ist `art` leer. Die Datenbank wird beim Start automatisch
+erweitert: Spalten `readings.metertype` und `readings.art`, Spalte `gardens.strom_meter_no` für die Stromzählernummer und Spalte
+`photo_meta.kind` (`wasser`/`strom`) zur Trennung der Fotos. Gab es in einer älteren Version die separate Tabelle `strom_readings`,
+werden deren Zeilen beim Start automatisch mit `metertype='Strom'` nach `readings` übernommen; `strom_readings` entfällt danach. Bestehende Gartennummern werden beim Start einheitlich normalisiert (klein, ohne Leerzeichen und führende Nullen;
 aus `1C` wird `1c`, aus ` 037 a ` wird `37a`), damit sie überall gefunden werden. Gesucht wird zusätzlich über `find_garden()`
 anhand der normalisierten Nummer. Wird eine Gartennummer nicht gefunden, zeigt die Meldung zur Kontrolle die empfangene Eingabe an. Pächter und Wasserwarte sehen keine Stromfotos und keine Stromdaten.
 Der Vorstand sieht die letzten Stromzählerstände unter `/stromwart` und exportiert die Stromdaten über **Strom-CSV-Export**
@@ -233,7 +235,7 @@ Löscht der Vorstand eine Ablesung, werden ihre Unstimmigkeiten mit gelöscht. D
 ## OCR-Ergebnisse (getrennt gespeichert)
 
 Der automatisch erkannte Wert wird **unverändert** in einer eigenen Tabelle (`ocr_results`) abgelegt, getrennt vom bestätigten Wert
-in `readings` bzw. `strom_readings`: erkannte Zählernummer, erkannte Ziffernfolge des Zählerstands (z. B. `001234`), Rohtext, Methode (z. B. `opencv-otsu`), Konfidenz, OCR-Version und Zeitpunkt.
+in `readings` (Wasser und Strom über `metertype` unterschieden): erkannte Zählernummer, erkannte Ziffernfolge des Zählerstands (z. B. `001234`), Rohtext, Methode (z. B. `opencv-otsu`), Konfidenz, OCR-Version und Zeitpunkt.
 So lässt sich später messen, wie oft die Erkennung stimmt und wo sie korrigiert werden musste.
 
 - Vorstandstabelle: Spalte **OCR-Stand**. Sie zeigt den erkannten Wert, mit dem Zusatz "(korrigiert)", wenn der gespeicherte Stand abweicht,
@@ -342,6 +344,7 @@ und im Namen der ZIP-Datei (`Zaehlerablesung_<Version>_Beta.zip`). Die App befin
 
 | Version | Änderung |
 |---|---|
+| 2026-12-30_1.37 Beta | Einheitliche Tabelle `readings` für Wasser- und Stromablesungen mit neuen Spalten `metertype` (`Wasser` oder `Strom`) und `art` (`J`, `Z` oder `ZI`); bestehende Tabelle `strom_readings` wird beim Start automatisch nach `readings` übernommen (`metertype='Strom'`) und entfernt. Bezeichnungen der Arten: `J` = Jahresablesung rechnungsrelevant, `Z` = Zwischenablesung rechnungsrelevant, `ZI` = Zwischenablesung informativ (auch in Buttons und Meldungen); Vorstandstabelle **Letzte Ablesungen** zeigt beide Zählertypen mit Spalte **Metertype** |
 | 2026-12-30_1.36 Beta | Eigenes App-Icon (`icon.png`) in Grün `#1f5130` wie Kopfzeile/Buttons: erscheint im Browser-Tab (Favicon), auf dem Homescreen (Apple-Touch-Icon) und als Icon der Web-App; `Dockerfile` kopiert `icon.png` mit ins Image |
 | 2026-12-30_1.35 Beta | Strom-CSV-Export heißt jetzt `Stromablesungen_<Datum>.csv` (vorher `stromablesungen_<Datum>.csv`) |
 | 2026-12-30_1.34 Beta | Wasser-CSV-Export heißt jetzt `Wasserablesungen_<Datum>.csv` (vorher `ablesungen_<Datum>.csv`) |

@@ -18,9 +18,9 @@ if len(sys.argv) > 1 and sys.argv[1] == "hash":
     print(generate_password_hash(getpass.getpass("Admin-Passwort: ")))
     sys.exit()
 
-VERSION = "2026-12-30_1.36"  # Format: Datum der Änderung _ laufende Nummer
+VERSION = "2026-12-30_1.37"  # Format: Datum der Änderung _ laufende Nummer
 STAGE = "Beta"
-LESE_ART = {"J": "Jahresablesung", "Z": "Zwischenablesung", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
+LESE_ART = {"J": "Jahresablesung rechnungsrelevant", "Z": "Zwischenablesung rechnungsrelevant", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
 DATA = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
 DB_PATH = os.path.join(DATA, "zaehlerablesung.db")  # Datenbankdatei (bis Version 1.21: wasser.db)
 OLD_DB_PATH = os.path.join(DATA, "wasser.db")
@@ -29,7 +29,8 @@ os.makedirs(PHOTOS, exist_ok=True)
 app = Flask(__name__)
 @app.context_processor
 def inject_version():
-    return {"version": VERSION, "stage": STAGE, "app_title": APP_TITLE, "contact": APP_CONTACT}
+    return {"version": VERSION, "stage": STAGE, "app_title": APP_TITLE, "contact": APP_CONTACT,
+            "art_name": lambda code: LESE_ART.get(code, code or "–")}
 
 
 app.secret_key = os.environ["SECRET_KEY"]  # nie im Code speichern
@@ -59,9 +60,7 @@ CREATE TABLE IF NOT EXISTS photo_meta(photo TEXT PRIMARY KEY, garden_nr INTEGER,
 CREATE TABLE IF NOT EXISTS ocr_results(photo TEXT PRIMARY KEY, ocr_meter_no TEXT, ocr_reading TEXT, ocr_text TEXT, engine TEXT, created_at TEXT, method TEXT, confidence REAL);
 CREATE TABLE IF NOT EXISTS issues(id INTEGER PRIMARY KEY, reading_id INTEGER, garden_nr INTEGER, kind TEXT, severity TEXT, message TEXT, created_at TEXT, resolved INTEGER DEFAULT 0, resolved_at TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS readings(id INTEGER PRIMARY KEY, garden_nr INTEGER NOT NULL, meter_no TEXT, reading REAL,
- read_date TEXT NOT NULL, note TEXT DEFAULT '', photo TEXT, created_at TEXT, art TEXT DEFAULT '', FOREIGN KEY(garden_nr) REFERENCES gardens(nr));
-CREATE TABLE IF NOT EXISTS strom_readings(id INTEGER PRIMARY KEY, garden_nr INTEGER NOT NULL, meter_no TEXT, reading REAL,
+CREATE TABLE IF NOT EXISTS readings(id INTEGER PRIMARY KEY, garden_nr INTEGER NOT NULL, metertype TEXT DEFAULT 'Wasser', meter_no TEXT, reading REAL,
  read_date TEXT NOT NULL, note TEXT DEFAULT '', photo TEXT, created_at TEXT, art TEXT DEFAULT '', FOREIGN KEY(garden_nr) REFERENCES gardens(nr));"""
 
 
@@ -89,9 +88,23 @@ DROP TABLE gardens; ALTER TABLE gardens_new RENAME TO gardens; COMMIT;""")
             g.db.execute("ALTER TABLE gardens ADD COLUMN strom_meter_no TEXT DEFAULT ''")
         if "kind" not in {r[1] for r in g.db.execute("PRAGMA table_info(photo_meta)")}:
             g.db.execute("ALTER TABLE photo_meta ADD COLUMN kind TEXT DEFAULT 'wasser'")
-        for table in ("readings", "strom_readings"):
-            if "art" not in {r[1] for r in g.db.execute(f"PRAGMA table_info({table})")}:
-                g.db.execute(f"ALTER TABLE {table} ADD COLUMN art TEXT DEFAULT ''")
+        rcols = {r[1] for r in g.db.execute("PRAGMA table_info(readings)")}
+        if "art" not in rcols:
+            g.db.execute("ALTER TABLE readings ADD COLUMN art TEXT DEFAULT ''")
+        if "metertype" not in rcols:
+            g.db.execute("ALTER TABLE readings ADD COLUMN metertype TEXT DEFAULT 'Wasser'")
+        g.db.execute("UPDATE readings SET metertype='Wasser' WHERE metertype IS NULL OR metertype=''")
+        if g.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='strom_readings'").fetchone():
+            # Alte separate Stromtabelle in die gemeinsame Tabelle readings übernehmen (metertype='Strom')
+            scols = {r[1] for r in g.db.execute("PRAGMA table_info(strom_readings)")}
+            for name, typ in (("art", "TEXT DEFAULT ''"), ("note", "TEXT DEFAULT ''"), ("photo", "TEXT"),
+                              ("created_at", "TEXT"), ("meter_no", "TEXT"), ("reading", "REAL")):
+                if name not in scols:
+                    g.db.execute(f"ALTER TABLE strom_readings ADD COLUMN {name} {typ}")
+            g.db.execute("""INSERT INTO readings(garden_nr, metertype, meter_no, reading, read_date, note, photo, created_at, art)
+                            SELECT garden_nr, 'Strom', meter_no, reading, read_date, COALESCE(note, ''), photo, created_at, COALESCE(art, '')
+                            FROM strom_readings""")
+            g.db.execute("DROP TABLE strom_readings")
         # Gartennummern auf einheitliche Form bringen (klein, ohne Leerzeichen und führende Nullen),
         # damit Groß-/Kleinschreibung und alte Schreibweisen überall zusammenpassen
         for old in [r[0] for r in g.db.execute("SELECT nr FROM gardens")]:
@@ -102,7 +115,7 @@ DROP TABLE gardens; ALTER TABLE gardens_new RENAME TO gardens; COMMIT;""")
                 g.db.execute("DELETE FROM gardens WHERE nr=?", (old,))
             else:
                 g.db.execute("UPDATE gardens SET nr=? WHERE nr=?", (new, old))
-            for table in ("readings", "strom_readings", "photo_meta", "issues"):
+            for table in ("readings", "photo_meta", "issues"):
                 g.db.execute(f"UPDATE {table} SET garden_nr=? WHERE garden_nr=?", (new, old))
         # bisher gab es nur eine Wasserwart-PIN: sie wird Wasserwart 2 (ohne Verwaltungsrechte)
         g.db.execute("UPDATE OR IGNORE settings SET key='wart_pin_hash_2' WHERE key='wart_pin_hash'")
@@ -203,7 +216,7 @@ def rename_old_photos():
         for when, n, nr in sorted(todo):  # nach Hochladezeit, damit _2, _3 der Reihenfolge entsprechen
             src = os.path.join(PHOTOS, n)
             new = _photo_name(date.fromisoformat(when[:10]), nr, lambda path: os.link(src, path))
-            for t in ("readings", "strom_readings", "photo_meta", "ocr_results"):
+            for t in ("readings", "photo_meta", "ocr_results"):
                 d.execute(f"UPDATE {t} SET photo=? WHERE photo=?", (new, n))
             d.commit()
             os.remove(src)  # erst nach dem Speichern der neuen Verweise
@@ -448,11 +461,11 @@ def _n(x):
     return f"{x:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
-def reading_check(d, nr, value, detail, table="readings", unit="m³", max_jump=MAX_JUMP):
+def reading_check(d, nr, value, detail, metertype="Wasser", unit="m³", max_jump=MAX_JUMP):
     """Plausibilität des Zählerstands gegenüber der letzten Ablesung. Pächter erfahren keine Werte."""
     if value is None:
         return {"rlevel": "", "rmsg": ""}
-    last = d.execute(f"SELECT reading, read_date FROM {table} WHERE garden_nr=? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
+    last = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype=? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr, metertype)).fetchone()
     if not last:
         return {"rlevel": "", "rmsg": ""}
     delta = value - last["reading"]
@@ -466,7 +479,7 @@ def reading_check(d, nr, value, detail, table="readings", unit="m³", max_jump=M
 
 
 def strom_reading_check(d, nr, value, detail=True):
-    return reading_check(d, nr, value, detail, "strom_readings", "kWh", STROM_MAX_JUMP)
+    return reading_check(d, nr, value, detail, "Strom", "kWh", STROM_MAX_JUMP)
 
 
 def record_issues(d, rid, nr, meter, reading, read_date, photo):
@@ -477,14 +490,14 @@ def record_issues(d, rid, nr, meter, reading, read_date, photo):
         found.append(("Zählernummer", "warn", chk["msg"]))
     elif not meter:
         found.append(("Zählernummer fehlt", "info", "Bei der Ablesung wurde keine Zählernummer angegeben."))
-    prev = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND id<>? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr, rid)).fetchone()
+    prev = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype='Wasser' AND id<>? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr, rid)).fetchone()
     if prev:
         delta = reading - prev["reading"]
         if delta < 0:
             found.append(("Zählerstand zu niedrig", "warn", f"Stand {_n(reading)} m³ ist kleiner als die letzte Ablesung ({_n(prev['reading'])} m³ am {prev['read_date']})."))
         elif delta > MAX_JUMP:
             found.append(("Hoher Verbrauch", "warn", f"+{_n(delta)} m³ seit {prev['read_date']} (Grenze {_n(MAX_JUMP)} m³)."))
-    if d.execute("SELECT 1 FROM readings WHERE garden_nr=? AND read_date=? AND id<>?", (nr, read_date, rid)).fetchone():
+    if d.execute("SELECT 1 FROM readings WHERE garden_nr=? AND metertype='Wasser' AND read_date=? AND id<>?", (nr, read_date, rid)).fetchone():
         found.append(("Doppelte Ablesung", "warn", f"Für Garten {nr} gibt es bereits eine Ablesung am {read_date}."))
     m = d.execute("SELECT taken_at FROM photo_meta WHERE photo=?", (photo,)).fetchone()
     if m and m["taken_at"]:
@@ -545,9 +558,9 @@ button,.btn{width:auto}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:1
 @media print{.noprint,.burger,#menu{display:none}body{background:#fff}}"""
 BASE = """<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#1f5130"><link rel=icon type=image/png href=/icon.png><link rel=apple-touch-icon href=/icon.png>
 <title>{% if app_title == 'Zählerablesung' %}{{app_title}}{% else %}{{app_title}} · Zählerablesung{% endif %}</title><style>""" + CSS + """</style><header class=top><button type=button class=burger aria-label="Menü" aria-expanded=false aria-controls=menu>&#9776;</button>{{app_title}}</header>
-{% if session.admin %}<nav id=menu hidden><a href=/admin>Übersicht</a><a href=/verwaltung>Ablesestand</a><a href="/upload?art=J">Wasser: Jahresablesung erfassen</a><a href="/upload?art=Z">Wasser: Zwischenablesung</a><a href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a><a href="/strom/upload?art=J">Strom: Jahresablesung erfassen</a><a href="/strom/upload?art=Z">Strom: Zwischenablesung</a><a href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a><a href=/admin/export.csv>Wasser-CSV-Export</a><a href=/admin/export_strom.csv>Strom-CSV-Export</a><a href=/admin#stromwart>Stromwart-PIN</a><a href=/admin#issues>Unstimmigkeiten</a><a href=/admin#backup>Backup</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
-{% elif session.wart %}<nav id=menu hidden>{% if session.wart_nr == 1 %}<a href=/verwaltung>Verwaltung</a>{% endif %}<a href=/wart>Letzte Wasserzählerstände</a><a href="/upload?art=J">Jahresablesung erfassen</a><a href="/upload?art=Z">Zwischenablesung</a><a href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
-{% elif session.stromwart %}<nav id=menu hidden><a href=/stromwart>Letzte Stromzählerstände</a><a href="/strom/upload?art=J">Jahresablesung erfassen</a><a href="/strom/upload?art=Z">Zwischenablesung</a><a href="/strom/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
+{% if session.admin %}<nav id=menu hidden><a href=/admin>Übersicht</a><a href=/verwaltung>Ablesestand</a><a href="/upload?art=J">Wasser: Jahresablesung rechnungsrelevant erfassen</a><a href="/upload?art=Z">Wasser: Zwischenablesung rechnungsrelevant</a><a href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a><a href="/strom/upload?art=J">Strom: Jahresablesung rechnungsrelevant erfassen</a><a href="/strom/upload?art=Z">Strom: Zwischenablesung rechnungsrelevant</a><a href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a><a href=/admin/export.csv>Wasser-CSV-Export</a><a href=/admin/export_strom.csv>Strom-CSV-Export</a><a href=/admin#stromwart>Stromwart-PIN</a><a href=/admin#issues>Unstimmigkeiten</a><a href=/admin#backup>Backup</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
+{% elif session.wart %}<nav id=menu hidden>{% if session.wart_nr == 1 %}<a href=/verwaltung>Verwaltung</a>{% endif %}<a href=/wart>Letzte Wasserzählerstände</a><a href="/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a href="/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
+{% elif session.stromwart %}<nav id=menu hidden><a href=/stromwart>Letzte Stromzählerstände</a><a href="/strom/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a href="/strom/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a href="/strom/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
 {% else %}<nav id=menu hidden><a href=/>Startseite</a><a href=/wart/login>Wasserwart</a><a href=/stromwart/login>Stromwart</a><a href=/admin/login>Vorstand</a></nav>{% endif %}<main{% if wide %} class=wide{% endif %}>
 {% for c,m in get_flashed_messages(with_categories=true) %}<div class="msg {{c}}">{{m}}</div>{% endfor %}%%BODY%%{% if contact %}<p class=contact>{{contact}}</p>{% endif %}<p class=dev>Entwicklung: Eddie Euwen</p><p class=ver>Version {{version}} {{stage}}</p></main><script>const b=document.querySelector(".burger");if(b){const n=document.getElementById("menu");b.onclick=()=>{n.hidden=!n.hidden;b.setAttribute("aria-expanded",!n.hidden)}}</script></html>"""
 
@@ -667,24 +680,25 @@ def wart():
     if not is_staff():
         return redirect("/wart/login")
     rows = db().execute("""SELECT g.nr, g.meter_no, r.reading, r.read_date, r.photo, r.art FROM gardens g
-        LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE garden_nr=g.nr ORDER BY read_date DESC, id DESC LIMIT 1)
+        LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE garden_nr=g.nr AND metertype='Wasser' ORDER BY read_date DESC, id DESC LIMIT 1)
         ORDER BY CAST(g.nr AS INTEGER), lower(g.nr), g.nr""").fetchall()
-    return page("""<h1>Letzte Wasserzählerstände</h1><p class="noprint bar"><a class=btn href="/upload?art=J">Jahresablesung erfassen</a><a class="btn sec" href="/upload?art=Z">Zwischenablesung</a><a class="btn sec" href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec" href=/logout>Abmelden</a></p>
+    return page("""<h1>Letzte Wasserzählerstände</h1><p class="noprint bar"><a class=btn href="/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a class="btn sec" href="/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a class="btn sec" href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec" href=/logout>Abmelden</a></p>
 <h2>Wasserzählernummer im Garten hinterlegen</h2><form method=post action=/meter>
 <label>Garten<input name=garden placeholder="z. B. 82 oder 82a" pattern="\s*0*[1-9][0-9]{0,3}\s*[a-zA-Z]?\s*" autocomplete=off required></label>
 <label>Wasserzählernummer<input name=meter_no autocomplete=off required></label>
 <p class=tip>Eine Nummer, die bereits zu einem anderen Garten gehört, wird nicht übernommen.</p><button>Zählernummer speichern</button></form>
 <label>Suchen<input id=q placeholder="Gartennummer, Zählernummer oder Art" autocomplete=off></label>
 <div class=wrap><table id=tb><tr><th>Garten<th>Zählernummer<th>Letzter Stand (m³)<th>Datum<th>Art<th>Foto</tr>
-{% for x in rows %}<tr><td>{{x.nr}}<td>{{x.meter_no}}<td>{% if x.read_date %}{{x.reading}}{% else %}–{% endif %}<td>{{x.read_date or ''}}<td>{{x.art or '–'}}<td>{% if x.photo %}<a href="/photo/{{x.photo}}">Foto</a>{% endif %}</tr>{% endfor %}</table></div>
+{% for x in rows %}<tr><td>{{x.nr}}<td>{{x.meter_no}}<td>{% if x.read_date %}{{x.reading}}{% else %}–{% endif %}<td>{{x.read_date or ''}}<td title="{{art_name(x.art) if x.art else ''}}">{{x.art or '–'}}<td>{% if x.photo %}<a href="/photo/{{x.photo}}">Foto</a>{% endif %}</tr>{% endfor %}</table></div>
 <script>document.getElementById('q').oninput=e=>{const v=e.target.value.trim().toLowerCase();document.querySelectorAll('#tb tr').forEach((r,i)=>{if(i)r.hidden=!!v&&!r.textContent.toLowerCase().includes(v)})}</script>""", rows=rows, wide=True)
 
 
 def save_water_reading(d, nr, meter, reading, read_date, note, photo, art=""):
-    """Speichert eine Wasserablesung mit Art (J, Z oder ZI) und liefert Hinweise (Zählernummer, Plausibilität)."""
-    last = d.execute("SELECT reading FROM readings WHERE garden_nr=? ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
-    cur = d.execute("INSERT INTO readings(garden_nr,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?)",
-              (nr, meter, reading, read_date, note[:500], photo, datetime.now().isoformat(timespec="seconds"), art))
+    """Speichert eine Wasserablesung (metertype Wasser, art J/Z/ZI) und liefert Hinweise (Zählernummer, Plausibilität)."""
+    art = ableseart(art)
+    last = d.execute("SELECT reading FROM readings WHERE garden_nr=? AND metertype='Wasser' ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
+    cur = d.execute("INSERT INTO readings(garden_nr,metertype,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?,?)",
+              (nr, "Wasser", meter, reading, read_date, note[:500], photo, datetime.now().isoformat(timespec="seconds"), art))
     d.commit()
     record_issues(d, cur.lastrowid, nr, meter, reading, read_date, photo)
     out = []
@@ -697,10 +711,11 @@ def save_water_reading(d, nr, meter, reading, read_date, note, photo, art=""):
 
 
 def save_strom_reading(d, nr, meter, reading, read_date, note, photo, art=""):
-    """Speichert eine Stromablesung mit Art (J, Z oder ZI) und liefert Hinweise (Zählernummer, Plausibilität)."""
-    last = d.execute("SELECT reading, read_date FROM strom_readings WHERE garden_nr=? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
-    d.execute("INSERT INTO strom_readings(garden_nr,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?)",
-              (nr, meter, reading, read_date, note[:500], photo, datetime.now().isoformat(timespec="seconds"), art))
+    """Speichert eine Stromablesung (metertype Strom, art J/Z/ZI) und liefert Hinweise (Zählernummer, Plausibilität)."""
+    art = ableseart(art)
+    last = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype='Strom' AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
+    d.execute("INSERT INTO readings(garden_nr,metertype,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?,?)",
+              (nr, "Strom", meter, reading, read_date, note[:500], photo, datetime.now().isoformat(timespec="seconds"), art))
     d.commit()
     out = []
     chk = strom_meter_check(d, nr, meter, True)
@@ -734,16 +749,16 @@ def stromwart():
     if not is_strom_staff():
         return redirect("/stromwart/login")
     rows = db().execute("""SELECT g.nr, g.strom_meter_no, r.reading, r.read_date, r.photo, r.art FROM gardens g
-        LEFT JOIN strom_readings r ON r.id=(SELECT id FROM strom_readings WHERE garden_nr=g.nr ORDER BY read_date DESC, id DESC LIMIT 1)
+        LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE garden_nr=g.nr AND metertype='Strom' ORDER BY read_date DESC, id DESC LIMIT 1)
         ORDER BY CAST(g.nr AS INTEGER), lower(g.nr), g.nr""").fetchall()
-    return page("""<h1>Letzte Stromzählerstände</h1><p class="noprint bar"><a class=btn href="/strom/upload?art=J">Jahresablesung erfassen</a><a class="btn sec" href="/strom/upload?art=Z">Zwischenablesung</a><a class="btn sec" href="/strom/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec" href=/logout>Abmelden</a></p>
+    return page("""<h1>Letzte Stromzählerstände</h1><p class="noprint bar"><a class=btn href="/strom/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a class="btn sec" href="/strom/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a class="btn sec" href="/strom/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec" href=/logout>Abmelden</a></p>
 <h2>Stromzählernummer im Garten hinterlegen</h2><form method=post action=/strom/meter>
 <label>Garten<input name=garden placeholder="z. B. 82 oder 82a" pattern="\s*0*[1-9][0-9]{0,3}\s*[a-zA-Z]?\s*" autocomplete=off required></label>
 <label>Stromzählernummer<input name=meter_no autocomplete=off required></label>
 <p class=tip>Eine Nummer, die bereits zu einem anderen Garten gehört, wird nicht übernommen.</p><button>Zählernummer speichern</button></form>
 <label>Suchen<input id=q placeholder="Gartennummer, Strom-Zählernummer oder Art" autocomplete=off></label>
 <div class=wrap><table id=tb><tr><th>Garten<th>Strom-Zählernummer<th>Letzter Stand (kWh)<th>Datum<th>Art<th>Foto</tr>
-{% for x in rows %}<tr><td>{{x.nr}}<td>{{x.strom_meter_no}}<td>{% if x.read_date %}{{x.reading}}{% else %}–{% endif %}<td>{{x.read_date or ''}}<td>{{x.art or '–'}}<td>{% if x.photo %}<a href="/photo/{{x.photo}}">Foto</a>{% endif %}</tr>{% endfor %}</table></div>
+{% for x in rows %}<tr><td>{{x.nr}}<td>{{x.strom_meter_no}}<td>{% if x.read_date %}{{x.reading}}{% else %}–{% endif %}<td>{{x.read_date or ''}}<td title="{{art_name(x.art) if x.art else ''}}">{{x.art or '–'}}<td>{% if x.photo %}<a href="/photo/{{x.photo}}">Foto</a>{% endif %}</tr>{% endfor %}</table></div>
 <script>document.getElementById('q').oninput=e=>{const v=e.target.value.trim();document.querySelectorAll('#tb tr').forEach((r,i)=>{if(i)r.hidden=!!v&&!r.textContent.includes(v)})}</script>""", rows=rows, wide=True)
 
 
@@ -841,7 +856,7 @@ def strom_upload():
                    meta["gps_lat"], meta["gps_lon"], datetime.now().isoformat(timespec="seconds"),
                    "vorstand" if is_admin() else "stromwart", "strom"))
         d.commit()
-        last = d.execute("SELECT reading, read_date FROM strom_readings WHERE garden_nr=? ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
+        last = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype='Strom' ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
         meter, raw_reading, ocr_text, method, conf = ocr(os.path.join(PHOTOS, name), row["strom_meter_no"], last["reading"] if last else None,
                                                           STROM_READING_DECIMALS, STROM_READING_DIGITS, STROM_MAX_JUMP)
         engine = "tesseract"
@@ -1016,7 +1031,7 @@ def upload():
                    meta["gps_lat"], meta["gps_lon"], datetime.now().isoformat(timespec="seconds"),
                    "vorstand" if is_admin() else f"wasserwart {session.get('wart_nr')}" if session.get("wart") else "paechter", "wasser"))
         d.commit()
-        last = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
+        last = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype='Wasser' ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
         meter, raw_reading, ocr_text, method, conf = ocr(os.path.join(PHOTOS, name), row["meter_no"], last["reading"] if last else None)
         engine = "tesseract"
         try:
@@ -1162,8 +1177,8 @@ def admin_only():
 def admin():
     admin_only()
     d = db()
-    return page("""<h1>Vorstand</h1><p class="noprint bar"><a class=btn href="/upload?art=J">Wasser: Jahresablesung erfassen</a> <a class="btn sec" href="/upload?art=Z">Wasser: Zwischenablesung</a> <a class="btn sec" href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a>
-<a class=btn href="/strom/upload?art=J">Strom: Jahresablesung erfassen</a> <a class="btn sec" href="/strom/upload?art=Z">Strom: Zwischenablesung</a> <a class="btn sec" href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a>
+    return page("""<h1>Vorstand</h1><p class="noprint bar"><a class=btn href="/upload?art=J">Wasser: Jahresablesung rechnungsrelevant erfassen</a> <a class="btn sec" href="/upload?art=Z">Wasser: Zwischenablesung rechnungsrelevant</a> <a class="btn sec" href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a>
+<a class=btn href="/strom/upload?art=J">Strom: Jahresablesung rechnungsrelevant erfassen</a> <a class="btn sec" href="/strom/upload?art=Z">Strom: Zwischenablesung rechnungsrelevant</a> <a class="btn sec" href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a>
 <a class=btn href=/admin/export.csv>Wasser-CSV-Export</a> <a class=btn href=/admin/export_strom.csv>Strom-CSV-Export</a>
 <a class="btn sec" href=/logout>Abmelden</a></p>
 """ + ISSUES_HTML + """
@@ -1185,8 +1200,8 @@ if(gn.value) gardenLookup();
 <p class=bar><a class=btn href=/admin/backup.db>Datenbank (.db)</a><a class="btn sec" href=/admin/backup.zip>Komplett mit Fotos (ZIP)</a></p></div></div>
 """ + STROM_HTML + """
 <h2>Gärten</h2><div class=wrap><table><tr><th>Nr<th>Wasserzählernummer<th>Stromzählernummer</tr>{% for x in gardens %}<tr><td>{{x.nr}}<td>{{x.meter_no}}<td>{{x.strom_meter_no}}</tr>{% endfor %}</table></div>
-<h2>Letzte Ablesungen</h2><div class=wrap><table><tr><th>Datum<th>Garten<th>Art<th>Zähler<th>m³<th>Notiz<th>Aufnahme<th>Kamera<th>OCR-Stand<th>Foto<th></tr>
-{% for r in rows %}<tr><td>{{r.read_date}}<td>{{r.garden_nr}}<td>{{r.art or '–'}}<td>{{r.meter_no}}<td>{{r.reading}}<td>{{r.note}}<td>{{r.taken_at or '–'}}<td>{{(r.make ~ ' ' ~ r.model).strip() or '–'}}<td>{% set st = ocr_state(r.ocr_reading, r.reading, true) %}{% if st == '' %}–{% elif st == 'nicht erkannt' %}nicht erkannt{% else %}{{fmt(r.ocr_reading)}}{% if st == 'ja' %} (korrigiert){% endif %}{% endif %}<td>{% if r.photo %}<a href="/photo/{{r.photo}}">Foto</a>{% else %}–{% endif %}
+<h2>Letzte Ablesungen</h2><div class=wrap><table><tr><th>Datum<th>Garten<th>Metertype<th>Art<th>Zähler<th>Stand<th>Notiz<th>Aufnahme<th>Kamera<th>OCR-Stand<th>Foto<th></tr>
+{% for r in rows %}<tr><td>{{r.read_date}}<td>{{r.garden_nr}}<td>{{r.metertype or '–'}}<td title="{{art_name(r.art) if r.art else ''}}">{{r.art or '–'}}<td>{{r.meter_no}}<td>{{r.reading}} {{'kWh' if r.metertype == 'Strom' else 'm³'}}<td>{{r.note}}<td>{{r.taken_at or '–'}}<td>{{(r.make ~ ' ' ~ r.model).strip() or '–'}}<td>{% set st = ocr_state(r.ocr_reading, r.reading, true) %}{% if st == '' %}–{% elif st == 'nicht erkannt' %}nicht erkannt{% else %}{{fmt(r.ocr_reading)}}{% if st == 'ja' %} (korrigiert){% endif %}{% endif %}<td>{% if r.photo %}<a href="/photo/{{r.photo}}">Foto</a>{% else %}–{% endif %}
 <td><form method=post action="/admin/delete/{{r.id}}" onsubmit="return confirm('Löschen?')"><button class=sec>Löschen</button></form></tr>{% endfor %}</table></div>""",
                 gardens=d.execute(f"SELECT nr, meter_no, strom_meter_no FROM gardens ORDER BY {GARDEN_ORDER}").fetchall(),
                 rows=d.execute("SELECT r.*, m.taken_at, m.make, m.model, o.ocr_reading, o.ocr_meter_no FROM readings r LEFT JOIN photo_meta m ON m.photo=r.photo LEFT JOIN ocr_results o ON o.photo=r.photo ORDER BY r.read_date DESC, r.id DESC LIMIT 200").fetchall(), ocr_state=ocr_state, fmt=format_reading,
@@ -1205,7 +1220,7 @@ Der Haupt-Wasserwart sieht zusätzlich den Ablesestand, bearbeitet Unstimmigkeit
 <label>Neue PIN<input name=pin type=password inputmode=numeric autocomplete=new-password minlength=4 required></label><button>PIN speichern</button></form>"""
 
 
-STROM_HTML = """<h2 id=stromwart>Stromwart</h2><p>Der Stromwart erfasst Jahresablesungen, Zwischenablesungen und Zwischenablesungen informativ für alle Gärten (mit Foto und OCR oder von Hand)
+STROM_HTML = """<h2 id=stromwart>Stromwart</h2><p>Der Stromwart erfasst Jahresablesungen rechnungsrelevant, Zwischenablesungen rechnungsrelevant und Zwischenablesungen informativ für alle Gärten (mit Foto und OCR oder von Hand)
 und sieht die letzten Stromzählerstände. Seine PIN legt der Vorstand hier fest. <a href=/stromwart>Letzte Stromzählerstände ansehen</a></p>
 <table><tr><th>Stromwart<th>PIN<th></tr><tr><td>Stromwart<td>{% if strom_pin %}gesetzt{% else %}–{% endif %}</td>
 <td>{% if strom_pin %}<form method=post action=/stromwart/pin onsubmit="return confirm('Zugang des Stromwarts sperren?')"><input type=hidden name=delete value=1><button class=sec>Sperren</button></form>{% endif %}</td></tr></table>
@@ -1300,11 +1315,11 @@ def verwaltung():
         return redirect("/verwaltung")
     day = stichtag(d)
     rows = d.execute("""SELECT g.nr, r.read_date, r.reading, m.uploaded_by FROM gardens g
-        LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE garden_nr=g.nr AND read_date>=? ORDER BY read_date DESC, id DESC LIMIT 1)
+        LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE garden_nr=g.nr AND metertype='Wasser' AND read_date>=? ORDER BY read_date DESC, id DESC LIMIT 1)
         LEFT JOIN photo_meta m ON m.photo=r.photo ORDER BY CAST(g.nr AS INTEGER), lower(g.nr), g.nr""", (day,)).fetchall()
     done = sum(1 for r in rows if r["read_date"])
     return page("""<h1>{% if session.admin %}Ablesestand{% else %}Verwaltung{% endif %}</h1>
-<p class="noprint bar"><a class=btn href="/upload?art=J">Jahresablesung erfassen</a><a class="btn sec" href="/upload?art=Z">Zwischenablesung</a><a class="btn sec" href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec" href=/logout>Abmelden</a></p>
+<p class="noprint bar"><a class=btn href="/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a class="btn sec" href="/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a class="btn sec" href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec" href=/logout>Abmelden</a></p>
 <h2>Ablesestand</h2><form method=post class=noprint><label>Stichtag (Ablesungen ab diesem Tag zählen)<input name=stichtag type=date value="{{day}}" required></label><button class=sec>Stichtag speichern</button></form>
 <p><b>{{done}} von {{rows|length}}</b> Gärten seit {{day}} abgelesen, <b>{{rows|length - done}}</b> offen.</p>
 <p class="noprint bar"><button type=button class=sec data-f=all>Alle</button><button type=button class=sec data-f=offen>Nur offene</button><button type=button class=sec data-f=ok>Nur abgelesene</button></p>
@@ -1422,7 +1437,7 @@ def export():
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["Wasserzaehlernummer", "Ablesedatum", "Art", "Wasserzaehlerstand_m3"])
-    for r in db().execute("SELECT meter_no, read_date, art, reading FROM readings "
+    for r in db().execute("SELECT meter_no, read_date, art, reading FROM readings WHERE metertype='Wasser' "
                           "ORDER BY read_date, CAST(garden_nr AS INTEGER), lower(garden_nr), garden_nr"):
         w.writerow([csv_safe(r["meter_no"]), r["read_date"], r["art"] or "", str(r["reading"]).replace(".", ",")])
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
@@ -1435,7 +1450,7 @@ def export_strom():
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["Stromzaehlernummer", "Ablesedatum", "Art", "Stromzaehlerstand_kWh"])
-    for r in db().execute("SELECT meter_no, read_date, art, reading FROM strom_readings "
+    for r in db().execute("SELECT meter_no, read_date, art, reading FROM readings WHERE metertype='Strom' "
                           "ORDER BY read_date, CAST(garden_nr AS INTEGER), lower(garden_nr), garden_nr"):
         w.writerow([csv_safe(r["meter_no"]), r["read_date"], r["art"] or "", str(r["reading"]).replace(".", ",")])
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
