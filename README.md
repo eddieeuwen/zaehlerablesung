@@ -1,6 +1,6 @@
 # Zählerablesung (Kleingartenverein)
 
-**Version 2026-12-30_1.37 Beta**
+**Version 2026-12-30_1.38 Beta**
 
 Web-App zur Zählerablesung (Wasser- und Stromzähler) pro Garten (ca. 100 Gärten).
 Zählernummer und Zählerstand werden lokal per OCR (Tesseract) vorgeschlagen, vom Nutzer bestätigt
@@ -92,6 +92,7 @@ Vorstand, Wasserwarte und Stromwart melden sich weiterhin über das Menü (☰) 
   ("Wasser: Jahresablesung rechnungsrelevant erfassen", "Wasser: Zwischenablesung rechnungsrelevant", "Wasser: Zwischenablesung informativ"; Art `J`, `Z`, `ZI`),
   Stromablesungen ebenso ("Strom: Jahresablesung rechnungsrelevant erfassen", "Strom: Zwischenablesung rechnungsrelevant", "Strom: Zwischenablesung informativ"),
   Wasser- und Stromdaten exportieren ("Wasser-CSV-Export" bzw. "Strom-CSV-Export"), Zählernummern pflegen und die Stromwart-PIN setzen.
+  Die Buttons stehen in Reihen: oben alle drei Wasser-Buttons, darunter alle drei Strom-Buttons, darunter die beiden CSV-Exporte (im Vorstandsmenü ebenso).
 - **Garten anlegen / ändern (nur Vorstand):** Die vier Beschriftungen **Gartennummer**, **Stromzählernummer**, **Wasserzählernummer**
   und **Neue PIN (leer = unverändert)** stehen jeweils über den Textboxen. Sobald eine Gartennummer eingegeben wird, lädt die Seite
   automatisch die vorhandenen Zählernummern und den PIN-Status (PIN gesetzt / nicht gesetzt). Beim Speichern werden nur geänderte
@@ -344,6 +345,7 @@ und im Namen der ZIP-Datei (`Zaehlerablesung_<Version>_Beta.zip`). Die App befin
 
 | Version | Änderung |
 |---|---|
+| 2026-12-30_1.38 Beta | Vorstandsseite und Vorstandsmenü: alle Wasser-Buttons in einer Reihe, darunter alle Strom-Buttons, darunter die beiden CSV-Exporte (Wasser und Strom) |
 | 2026-12-30_1.37 Beta | Einheitliche Tabelle `readings` für Wasser- und Stromablesungen mit neuen Spalten `metertype` (`Wasser` oder `Strom`) und `art` (`J`, `Z` oder `ZI`); bestehende Tabelle `strom_readings` wird beim Start automatisch nach `readings` übernommen (`metertype='Strom'`) und entfernt. Bezeichnungen der Arten: `J` = Jahresablesung rechnungsrelevant, `Z` = Zwischenablesung rechnungsrelevant, `ZI` = Zwischenablesung informativ (auch in Buttons und Meldungen); Vorstandstabelle **Letzte Ablesungen** zeigt beide Zählertypen mit Spalte **Metertype** |
 | 2026-12-30_1.36 Beta | Eigenes App-Icon (`icon.png`) in Grün `#1f5130` wie Kopfzeile/Buttons: erscheint im Browser-Tab (Favicon), auf dem Homescreen (Apple-Touch-Icon) und als Icon der Web-App; `Dockerfile` kopiert `icon.png` mit ins Image |
 | 2026-12-30_1.35 Beta | Strom-CSV-Export heißt jetzt `Stromablesungen_<Datum>.csv` (vorher `stromablesungen_<Datum>.csv`) |

@@ -18,7 +18,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "hash":
     print(generate_password_hash(getpass.getpass("Admin-Passwort: ")))
     sys.exit()
 
-VERSION = "2026-12-30_1.37"  # Format: Datum der Änderung _ laufende Nummer
+VERSION = "2026-12-30_1.38"  # Format: Datum der Änderung _ laufende Nummer
 STAGE = "Beta"
 LESE_ART = {"J": "Jahresablesung rechnungsrelevant", "Z": "Zwischenablesung rechnungsrelevant", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
 DATA = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
@@ -542,6 +542,7 @@ label{display:block;margin-top:8px}label>input,label>select,label>textarea{displ
 label.chk{display:flex;align-items:center;gap:10px;margin:0 0 12px;cursor:pointer}label.chk input{width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;display:inline-block;accent-color:#1f5130}
 button,.btn{background:#1f5130;color:#fff;border:0;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:8px;width:100%}
 button.sec,.btn.sec{background:#5c6b5f}.cam{min-height:72px;font-size:1.15rem;font-weight:600;margin-bottom:12px}button:disabled{opacity:.6}.tip{font-size:.9rem;color:#5c6b5f}.bar{display:grid;gap:8px;margin-bottom:16px}.bar a:not(.btn){padding:8px 0}
+.btnrows{display:grid;gap:8px;margin-bottom:16px}.btnrow{display:grid;gap:8px}
 table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-bottom:1px solid #cdd8cf;padding:8px 6px;text-align:left;vertical-align:top}
 td button{width:auto;min-height:36px;margin:0;padding:4px 10px}.wrap{overflow-x:auto}
 .msg{padding:12px;border-radius:8px;background:#fff3c4;margin-bottom:8px}.ok{background:#d6f0dc}
@@ -549,16 +550,22 @@ img{max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px;backgrou
 :focus-visible{outline:3px solid #e0a100;outline-offset:2px}
 @media(min-width:760px){main{max-width:560px;padding:32px 24px}main.wide{padding:32px 24px}
 button,.btn{width:auto}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}input,select,textarea{max-width:420px}
+.btnrow{display:flex;gap:8px}.btnrow .btn{flex:1 1 0;width:auto;min-width:0;font-size:.88rem;padding:10px 10px;line-height:1.25;text-align:center}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:32px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}}
 .contact{margin-top:32px;padding-top:12px;border-top:1px solid #cdd8cf;text-align:center}.dev,.ver{font-size:.8rem;color:#5c6b5f;margin:12px 0 0;text-align:center}.dev{margin-top:32px}.contact+.dev{margin-top:12px}.dev+.ver{margin-top:2px}
 .top .burger{position:absolute;left:4px;top:0;width:52px;min-height:100%;margin:0;padding:0;background:transparent;border:0;border-radius:0;color:#fff;font-size:1.7rem}
 #menu{background:#fff;border-bottom:1px solid #cdd8cf;box-shadow:0 6px 10px rgba(0,0,0,.12)}
 #menu a{display:block;padding:14px 20px;min-height:48px;color:#1b2a1f;text-decoration:none;border-top:1px solid #eef2ee}#menu a:hover{background:#eef4ef}#menu a.out{margin:12px 20px;color:#fff;background:#5c6b5f;border:0;border-radius:8px;justify-content:center;display:flex;align-items:center;width:auto}
+@media(min-width:760px){ #menu .mrow{display:flex;gap:8px;padding:8px 20px;border-top:1px solid #eef2ee}#menu .mrow a{flex:1 1 0;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #cdd8cf;border-radius:8px;padding:8px 10px;font-size:.86rem;line-height:1.25;background:#eef4ef}#menu .mrow a:hover{background:#dce8de}}
 .badge{background:#b3261e;color:#fff;border-radius:12px;padding:2px 10px;font-size:.8rem;vertical-align:middle}.info{background:#e8f1ea;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:.95rem}
 @media print{.noprint,.burger,#menu{display:none}body{background:#fff}}"""
 BASE = """<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#1f5130"><link rel=icon type=image/png href=/icon.png><link rel=apple-touch-icon href=/icon.png>
 <title>{% if app_title == 'Zählerablesung' %}{{app_title}}{% else %}{{app_title}} · Zählerablesung{% endif %}</title><style>""" + CSS + """</style><header class=top><button type=button class=burger aria-label="Menü" aria-expanded=false aria-controls=menu>&#9776;</button>{{app_title}}</header>
-{% if session.admin %}<nav id=menu hidden><a href=/admin>Übersicht</a><a href=/verwaltung>Ablesestand</a><a href="/upload?art=J">Wasser: Jahresablesung rechnungsrelevant erfassen</a><a href="/upload?art=Z">Wasser: Zwischenablesung rechnungsrelevant</a><a href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a><a href="/strom/upload?art=J">Strom: Jahresablesung rechnungsrelevant erfassen</a><a href="/strom/upload?art=Z">Strom: Zwischenablesung rechnungsrelevant</a><a href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a><a href=/admin/export.csv>Wasser-CSV-Export</a><a href=/admin/export_strom.csv>Strom-CSV-Export</a><a href=/admin#stromwart>Stromwart-PIN</a><a href=/admin#issues>Unstimmigkeiten</a><a href=/admin#backup>Backup</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
+{% if session.admin %}<nav id=menu hidden><a href=/admin>Übersicht</a><a href=/verwaltung>Ablesestand</a>
+<div class=mrow><a href="/upload?art=J">Wasser: Jahresablesung rechnungsrelevant erfassen</a><a href="/upload?art=Z">Wasser: Zwischenablesung rechnungsrelevant</a><a href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a></div>
+<div class=mrow><a href="/strom/upload?art=J">Strom: Jahresablesung rechnungsrelevant erfassen</a><a href="/strom/upload?art=Z">Strom: Zwischenablesung rechnungsrelevant</a><a href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a></div>
+<div class=mrow><a href=/admin/export.csv>Wasser-CSV-Export</a><a href=/admin/export_strom.csv>Strom-CSV-Export</a></div>
+<a href=/admin#stromwart>Stromwart-PIN</a><a href=/admin#issues>Unstimmigkeiten</a><a href=/admin#backup>Backup</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
 {% elif session.wart %}<nav id=menu hidden>{% if session.wart_nr == 1 %}<a href=/verwaltung>Verwaltung</a>{% endif %}<a href=/wart>Letzte Wasserzählerstände</a><a href="/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a href="/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
 {% elif session.stromwart %}<nav id=menu hidden><a href=/stromwart>Letzte Stromzählerstände</a><a href="/strom/upload?art=J">Jahresablesung rechnungsrelevant erfassen</a><a href="/strom/upload?art=Z">Zwischenablesung rechnungsrelevant</a><a href="/strom/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
 {% else %}<nav id=menu hidden><a href=/>Startseite</a><a href=/wart/login>Wasserwart</a><a href=/stromwart/login>Stromwart</a><a href=/admin/login>Vorstand</a></nav>{% endif %}<main{% if wide %} class=wide{% endif %}>
@@ -1177,10 +1184,11 @@ def admin_only():
 def admin():
     admin_only()
     d = db()
-    return page("""<h1>Vorstand</h1><p class="noprint bar"><a class=btn href="/upload?art=J">Wasser: Jahresablesung rechnungsrelevant erfassen</a> <a class="btn sec" href="/upload?art=Z">Wasser: Zwischenablesung rechnungsrelevant</a> <a class="btn sec" href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a>
-<a class=btn href="/strom/upload?art=J">Strom: Jahresablesung rechnungsrelevant erfassen</a> <a class="btn sec" href="/strom/upload?art=Z">Strom: Zwischenablesung rechnungsrelevant</a> <a class="btn sec" href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a>
-<a class=btn href=/admin/export.csv>Wasser-CSV-Export</a> <a class=btn href=/admin/export_strom.csv>Strom-CSV-Export</a>
-<a class="btn sec" href=/logout>Abmelden</a></p>
+    return page("""<h1>Vorstand</h1><div class="noprint btnrows">
+<div class=btnrow><a class=btn href="/upload?art=J">Wasser: Jahresablesung rechnungsrelevant erfassen</a> <a class="btn sec" href="/upload?art=Z">Wasser: Zwischenablesung rechnungsrelevant</a> <a class="btn sec" href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a></div>
+<div class=btnrow><a class=btn href="/strom/upload?art=J">Strom: Jahresablesung rechnungsrelevant erfassen</a> <a class="btn sec" href="/strom/upload?art=Z">Strom: Zwischenablesung rechnungsrelevant</a> <a class="btn sec" href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a></div>
+<div class=btnrow><a class=btn href=/admin/export.csv>Wasser-CSV-Export</a> <a class=btn href=/admin/export_strom.csv>Strom-CSV-Export</a></div>
+</div><p class="noprint bar"><a class="btn sec" href=/logout>Abmelden</a></p>
 """ + ISSUES_HTML + """
 <div><h2>Garten anlegen / ändern</h2><form method=post action=/admin/garden id=gform>
 <label>Gartennummer<input id=nr name=nr placeholder="z. B. 12 oder 12a" pattern="\s*[0-9]{1,4}\s*[a-zA-Z]?\s*" autocomplete=off required></label>
