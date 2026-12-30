@@ -18,7 +18,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "hash":
     print(generate_password_hash(getpass.getpass("Admin-Passwort: ")))
     sys.exit()
 
-VERSION = "2026-12-30_1.35"  # Format: Datum der Änderung _ laufende Nummer
+VERSION = "2026-12-30_1.36"  # Format: Datum der Änderung _ laufende Nummer
 STAGE = "Beta"
 LESE_ART = {"J": "Jahresablesung", "Z": "Zwischenablesung", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
 DATA = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
@@ -543,7 +543,7 @@ button,.btn{width:auto}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:1
 #menu a{display:block;padding:14px 20px;min-height:48px;color:#1b2a1f;text-decoration:none;border-top:1px solid #eef2ee}#menu a:hover{background:#eef4ef}#menu a.out{margin:12px 20px;color:#fff;background:#5c6b5f;border:0;border-radius:8px;justify-content:center;display:flex;align-items:center;width:auto}
 .badge{background:#b3261e;color:#fff;border-radius:12px;padding:2px 10px;font-size:.8rem;vertical-align:middle}.info{background:#e8f1ea;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:.95rem}
 @media print{.noprint,.burger,#menu{display:none}body{background:#fff}}"""
-BASE = """<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#1f5130">
+BASE = """<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#1f5130"><link rel=icon type=image/png href=/icon.png><link rel=apple-touch-icon href=/icon.png>
 <title>{% if app_title == 'Zählerablesung' %}{{app_title}}{% else %}{{app_title}} · Zählerablesung{% endif %}</title><style>""" + CSS + """</style><header class=top><button type=button class=burger aria-label="Menü" aria-expanded=false aria-controls=menu>&#9776;</button>{{app_title}}</header>
 {% if session.admin %}<nav id=menu hidden><a href=/admin>Übersicht</a><a href=/verwaltung>Ablesestand</a><a href="/upload?art=J">Wasser: Jahresablesung erfassen</a><a href="/upload?art=Z">Wasser: Zwischenablesung</a><a href="/upload?art=ZI">Wasser: Zwischenablesung informativ</a><a href="/strom/upload?art=J">Strom: Jahresablesung erfassen</a><a href="/strom/upload?art=Z">Strom: Zwischenablesung</a><a href="/strom/upload?art=ZI">Strom: Zwischenablesung informativ</a><a href=/admin/export.csv>Wasser-CSV-Export</a><a href=/admin/export_strom.csv>Strom-CSV-Export</a><a href=/admin#stromwart>Stromwart-PIN</a><a href=/admin#issues>Unstimmigkeiten</a><a href=/admin#backup>Backup</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
 {% elif session.wart %}<nav id=menu hidden>{% if session.wart_nr == 1 %}<a href=/verwaltung>Verwaltung</a>{% endif %}<a href=/wart>Letzte Wasserzählerstände</a><a href="/upload?art=J">Jahresablesung erfassen</a><a href="/upload?art=Z">Zwischenablesung</a><a href="/upload?art=ZI">Zwischenablesung informativ</a><a class="btn sec out" href=/logout>Abmelden</a></nav>
@@ -626,6 +626,13 @@ HOME_HTML = ""
 @app.route("/")
 def home():
     return page(HOME_HTML)
+
+
+@app.route("/icon.png")
+@app.route("/favicon.ico")
+def icon():
+    """App-Icon (grün wie Kopfzeile/Buttons, #1f5130) für Browser-Tab und Homescreen."""
+    return send_from_directory(os.path.dirname(os.path.abspath(__file__)), "icon.png", mimetype="image/png", max_age=86400)
 
 
 @app.route("/admin/login", methods=["GET", "POST"])

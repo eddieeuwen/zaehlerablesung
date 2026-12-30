@@ -1,6 +1,6 @@
 # Zählerablesung (Kleingartenverein)
 
-**Version 2026-12-30_1.35 Beta**
+**Version 2026-12-30_1.36 Beta**
 
 Web-App zur Zählerablesung (Wasser- und Stromzähler) pro Garten (ca. 100 Gärten).
 Zählernummer und Zählerstand werden lokal per OCR (Tesseract) vorgeschlagen, vom Nutzer bestätigt
@@ -342,6 +342,7 @@ und im Namen der ZIP-Datei (`Zaehlerablesung_<Version>_Beta.zip`). Die App befin
 
 | Version | Änderung |
 |---|---|
+| 2026-12-30_1.36 Beta | Eigenes App-Icon (`icon.png`) in Grün `#1f5130` wie Kopfzeile/Buttons: erscheint im Browser-Tab (Favicon), auf dem Homescreen (Apple-Touch-Icon) und als Icon der Web-App; `Dockerfile` kopiert `icon.png` mit ins Image |
 | 2026-12-30_1.35 Beta | Strom-CSV-Export heißt jetzt `Stromablesungen_<Datum>.csv` (vorher `stromablesungen_<Datum>.csv`) |
 | 2026-12-30_1.34 Beta | Wasser-CSV-Export heißt jetzt `Wasserablesungen_<Datum>.csv` (vorher `ablesungen_<Datum>.csv`) |
 | 2026-12-30_1.33 Beta | Wasserablesungen ebenfalls nach Art getrennt: Buttons **Jahresablesung erfassen** (Art `J`), **Zwischenablesung** (Art `Z`) und **Zwischenablesung informativ** (Art `ZI`) für Wasserwarte und Vorstand; neue Spalte `readings.art` (bei alten Einträgen leer); Spalte **Art** in **Letzte Wasserzählerstände** und **Letzte Ablesungen**; CSV-Exporte (Wasser und Strom) enthalten nur noch vier Spalten: Zählernummer, Ablesedatum, Art, Zählerstand |
