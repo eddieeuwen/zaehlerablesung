@@ -18,12 +18,12 @@ if len(sys.argv) > 1 and sys.argv[1] == "hash":
     print(generate_password_hash(getpass.getpass("Admin-Passwort: ")))
     sys.exit()
 
-VERSION = "2026-12-30_1.39"  # Format: Datum der Änderung _ laufende Nummer
+VERSION = "2026-12-30_1.40"  # Format: Datum der Änderung _ laufende Nummer
 STAGE = "Beta"
 LESE_ART = {"J": "Jahresablesung rechnungsrelevant", "Z": "Zwischenablesung rechnungsrelevant", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
 DATA = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
-DB_PATH = os.path.join(DATA, "zaehlerablesung.db")  # Datenbankdatei (bis Version 1.21: wasser.db)
-OLD_DB_PATH = os.path.join(DATA, "wasser.db")
+DB_PATH = os.path.join(DATA, "daten.db")  # Datenbankdatei (bis 1.39: zaehlerablesung.db, bis 1.21: wasser.db)
+OLD_DB_PATHS = [os.path.join(DATA, "zaehlerablesung.db"), os.path.join(DATA, "wasser.db")]  # alte Namen, werden beim Start umbenannt
 PHOTOS = os.path.join(DATA, "photos")
 os.makedirs(PHOTOS, exist_ok=True)
 app = Flask(__name__)
@@ -66,11 +66,15 @@ CREATE TABLE IF NOT EXISTS readings(id INTEGER PRIMARY KEY, garden_nr INTEGER NO
 
 def db():
     if "db" not in g:
-        if not os.path.exists(DB_PATH) and os.path.exists(OLD_DB_PATH):  # bisherige Datei beim ersten Start übernehmen
-            try:
-                os.replace(OLD_DB_PATH, DB_PATH)
-            except FileNotFoundError:
-                pass
+        if not os.path.exists(DB_PATH):  # bisherige Datei beim ersten Start übernehmen (zaehlerablesung.db vor wasser.db)
+            for old in OLD_DB_PATHS:
+                if not os.path.exists(old):
+                    continue
+                try:
+                    os.replace(old, DB_PATH)
+                except FileNotFoundError:
+                    pass
+                break
         g.db = sqlite3.connect(DB_PATH)
         g.db.row_factory = sqlite3.Row
         g.db.executescript(SCHEMA)
@@ -1382,7 +1386,7 @@ def backup_zip():
     snapshot(dbtmp)
     fd, ztmp = tempfile.mkstemp(suffix=".zip"); os.close(fd)
     with zipfile.ZipFile(ztmp, "w", zipfile.ZIP_STORED) as z:
-        z.write(dbtmp, "zaehlerablesung.db")
+        z.write(dbtmp, "daten.db")
         for n in sorted(os.listdir(PHOTOS)):
             z.write(os.path.join(PHOTOS, n), "photos/" + n)
     os.remove(dbtmp)

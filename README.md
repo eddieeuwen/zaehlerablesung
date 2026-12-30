@@ -1,6 +1,6 @@
 # Zählerablesung (Kleingartenverein)
 
-**Version 2026-12-30_1.39 Beta**
+**Version 2026-12-30_1.40 Beta**
 
 Web-App zur Zählerablesung (Wasser- und Stromzähler) pro Garten (ca. 100 Gärten).
 Zählernummer und Zählerstand werden lokal per OCR (Tesseract) vorgeschlagen, vom Nutzer bestätigt
@@ -265,22 +265,22 @@ Ohne Foto geht es auf derselben Seite im Bereich **Von Hand eingeben**.
 
 **Backup im Vorstandsbereich** (☰ → Backup oder Seite "Vorstand", Bereich "Backup"):
 
-- **Datenbank (.db):** konsistente Kopie von `zaehlerablesung.db` mit allen Wasser- und Stromablesungen, Gärten und Einstellungen (Download `zaehlerablesung_backup_<Datum>.db`).
+- **Datenbank (.db):** konsistente Kopie von `daten.db` mit allen Wasser- und Stromablesungen, Gärten und Einstellungen (Download `zaehlerablesung_backup_<Datum>.db`).
 - **Komplett mit Fotos (ZIP):** Datenbank plus alle Wasser- und Stromzähler-Fotos (Download `zaehlerablesung_backup_komplett_<Datum>.zip`).
 
 Die Datei enthält auch die gehashten PINs, bitte sicher aufbewahren. Wiederherstellen einer `.db`-Datei (App vorher stoppen):
 
 ```bash
 docker compose down
-docker run --rm -v zaehlerablesung_zaehler_data:/d -v "$PWD":/b alpine sh -c "cp /b/zaehlerablesung_backup_DATUM.db /d/zaehlerablesung.db && chown 1000 /d/zaehlerablesung.db"
+docker run --rm -v zaehlerablesung_zaehler_data:/d -v "$PWD":/b alpine sh -c "cp /b/zaehlerablesung_backup_DATUM.db /d/daten.db && chown 1000 /d/daten.db"
 docker compose up -d
 ```
 
 Alternativ das ganze Docker-Volume sichern (siehe unten):
 
-Datenbank (`zaehlerablesung.db`) und Fotos liegen im Docker-Volume `zaehler_data` (bleibt bei Updates erhalten).
+Datenbank (`daten.db`) und Fotos liegen im Docker-Volume `zaehler_data` (bleibt bei Updates erhalten).
 
-**Datenbankdatei umbenannt (ab 1.22):** Die bisherige Datei `wasser.db` im Volume wird beim ersten Start automatisch in `zaehlerablesung.db` umbenannt; die vorhandenen Daten bleiben erhalten. Beim Wiederherstellen eines älteren Backups die Datei deshalb als `zaehlerablesung.db` ins Volume legen (die alte `wasser.db` wird nur übernommen, solange `zaehlerablesung.db` noch nicht existiert).
+**Datenbankdatei umbenannt (ab 1.40):** Die bisherige Datei `zaehlerablesung.db` (bzw. bei ganz alten Ständen `wasser.db`) im Volume wird beim ersten Start automatisch in `daten.db` umbenannt; die vorhandenen Daten bleiben erhalten. Beim Wiederherstellen eines älteren Backups die Datei deshalb als `daten.db` ins Volume legen (alte Dateien werden nur übernommen, solange `daten.db` noch nicht existiert).
 
 **Volume nach Update von 1.20 oder älter:** Das Volume heißt jetzt `zaehler_data` statt `wasser_data`. Ohne Übernahme startet die App mit leerer Datenbank. Vor dem ersten Start mit der neuen Version die Daten einmalig kopieren (App vorher stoppen):
 
@@ -347,6 +347,7 @@ und im Namen der ZIP-Datei (`Zaehlerablesung_<Version>_Beta.zip`). Die App befin
 
 | Version | Änderung |
 |---|---|
+| 2026-12-30_1.40 Beta | Datenbankdatei heißt `daten.db` statt `zaehlerablesung.db` (ganz alte `wasser.db`); bestehende Dateien werden beim ersten Start automatisch umbenannt. Komplett-Backup enthält `daten.db` |
 | 2026-12-30_1.39 Beta | Unstimmigkeiten (Tabelle `issues`): Spalte `metertype` (`Wasser`/`Strom`), auch Stromablesungen werden auf Unstimmigkeiten geprüft und mit `Wasser`/`Strom` gespeichert; Anzeige mit Spalte `Metertype` |
 | 2026-12-30_1.38 Beta | Vorstandsseite und Vorstandsmenü: alle Wasser-Buttons in einer Reihe, darunter alle Strom-Buttons, darunter die beiden CSV-Exporte (Wasser und Strom) |
 | 2026-12-30_1.37 Beta | Einheitliche Tabelle `readings` für Wasser- und Stromablesungen mit neuen Spalten `metertype` (`Wasser` oder `Strom`) und `art` (`J`, `Z` oder `ZI`); bestehende Tabelle `strom_readings` wird beim Start automatisch nach `readings` übernommen (`metertype='Strom'`) und entfernt. Bezeichnungen der Arten: `J` = Jahresablesung rechnungsrelevant, `Z` = Zwischenablesung rechnungsrelevant, `ZI` = Zwischenablesung informativ (auch in Buttons und Meldungen); Vorstandstabelle **Letzte Ablesungen** zeigt beide Zählertypen mit Spalte **Metertype** |
