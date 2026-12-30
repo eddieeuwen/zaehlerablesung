@@ -18,7 +18,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "hash":
     print(generate_password_hash(getpass.getpass("Admin-Passwort: ")))
     sys.exit()
 
-VERSION = "2026-12-30_1.33"  # Format: Datum der Änderung _ laufende Nummer
+VERSION = "2026-12-30_1.34"  # Format: Datum der Änderung _ laufende Nummer
 STAGE = "Beta"
 LESE_ART = {"J": "Jahresablesung", "Z": "Zwischenablesung", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
 DATA = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
@@ -1419,7 +1419,7 @@ def export():
                           "ORDER BY read_date, CAST(garden_nr AS INTEGER), lower(garden_nr), garden_nr"):
         w.writerow([csv_safe(r["meter_no"]), r["read_date"], r["art"] or "", str(r["reading"]).replace(".", ",")])
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": f"attachment; filename=ablesungen_{date.today()}.csv"})
+                    headers={"Content-Disposition": f"attachment; filename=Wasserablesungen_{date.today()}.csv"})
 
 
 @app.route("/admin/export_strom.csv")
