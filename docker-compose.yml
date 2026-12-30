@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8010:8010"
+    env_file: .env          # enthält SECRET_KEY und ADMIN_PASSWORD_HASH (nicht im Image!)
+    volumes:
+      - zaehler_data:/data   # Datenbank + Fotos bleiben bei Updates erhalten
+    restart: unless-stopped
+volumes:
+  zaehler_data:
