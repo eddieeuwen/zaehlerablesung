@@ -1,6 +1,6 @@
 # Zählerablesung (Kleingartenverein)
 
-**Version 2026-12-30_1.34 Beta**
+**Version 2026-12-30_1.35 Beta**
 
 Web-App zur Zählerablesung (Wasser- und Stromzähler) pro Garten (ca. 100 Gärten).
 Zählernummer und Zählerstand werden lokal per OCR (Tesseract) vorgeschlagen, vom Nutzer bestätigt
@@ -96,7 +96,7 @@ Vorstand, Wasserwarte und Stromwart melden sich weiterhin über das Menü (☰) 
   und **Neue PIN (leer = unverändert)** stehen jeweils über den Textboxen. Sobald eine Gartennummer eingegeben wird, lädt die Seite
   automatisch die vorhandenen Zählernummern und den PIN-Status (PIN gesetzt / nicht gesetzt). Beim Speichern werden nur geänderte
   Felder geschrieben; bleiben die Felder unverändert, ändert sich nichts.
-- Die CSV-Dateien enthalten nur vier Spalten: **Zählernummer**, **Ablesedatum**, **Art** und **Zählerstand** (Semikolon, Dezimalkomma, UTF-8 mit BOM). Spaltennamen: `Wasserzaehlernummer`, `Ablesedatum`, `Art`, `Wasserzaehlerstand_m3` bzw. `Stromzaehlernummer`, `Ablesedatum`, `Art`, `Stromzaehlerstand_kWh`. Dateinamen: `Wasserablesungen_<Datum>.csv` bzw. `stromablesungen_<Datum>.csv`. Sie lassen sich direkt in deutschem Excel/LibreOffice öffnen.
+- Die CSV-Dateien enthalten nur vier Spalten: **Zählernummer**, **Ablesedatum**, **Art** und **Zählerstand** (Semikolon, Dezimalkomma, UTF-8 mit BOM). Spaltennamen: `Wasserzaehlernummer`, `Ablesedatum`, `Art`, `Wasserzaehlerstand_m3` bzw. `Stromzaehlernummer`, `Ablesedatum`, `Art`, `Stromzaehlerstand_kWh`. Dateinamen: `Wasserablesungen_<Datum>.csv` bzw. `Stromablesungen_<Datum>.csv`. Sie lassen sich direkt in deutschem Excel/LibreOffice öffnen.
 - Hinweise des Systems (Zählernummer weicht ab, Zählerstand kleiner als zuvor) erscheinen nach dem Speichern.
 - **Garten beim Erfassen:** Auf den drei Wasser-Seiten **Jahresablesung erfassen**, **Zwischenablesung** und **Zwischenablesung informativ** sowie den drei Strom-Seiten **Jahresablesung erfassen**, **Zwischenablesung** und **Zwischenablesung informativ** ist das Gartenfeld ein reines Eingabefeld. Die Gartennummer wird direkt eingetippt (z. B. `12`, `12a`, `1C`).
 - **Unbekannte Gartennummer anlegen:** Ist eine Gartennummer beim Erfassen unbekannt, erscheint auf der Erfassungsseite die Meldung mit der Eingabe und ein Bereich **Garten … anlegen**. Wasserwarte können so Gärten bei der Wasserablesung anlegen, der Stromwart bei den Stromablesungen, der Vorstand bei beiden. Die passende Zählernummer kann optional mitgegeben werden. Eine Pächter-PIN wird nicht gesetzt; der Vorstand kann sie später vergeben.
@@ -171,7 +171,7 @@ für die Stromablesungen mit Spalte `strom_readings.art` und Spalte `readings.ar
 aus `1C` wird `1c`, aus ` 037 a ` wird `37a`), damit sie überall gefunden werden. Gesucht wird zusätzlich über `find_garden()`
 anhand der normalisierten Nummer. Wird eine Gartennummer nicht gefunden, zeigt die Meldung zur Kontrolle die empfangene Eingabe an. Pächter und Wasserwarte sehen keine Stromfotos und keine Stromdaten.
 Der Vorstand sieht die letzten Stromzählerstände unter `/stromwart` und exportiert die Stromdaten über **Strom-CSV-Export**
-(`stromablesungen_<Datum>.csv` mit den Spalten `Stromzaehlernummer`, `Ablesedatum`, `Art`, `Stromzaehlerstand_kWh`); die drei Ablesearten sind auch im Vorstandsmenü und auf der Vorstandsseite verfügbar.
+(`Stromablesungen_<Datum>.csv` mit den Spalten `Stromzaehlernummer`, `Ablesedatum`, `Art`, `Stromzaehlerstand_kWh`); die drei Ablesearten sind auch im Vorstandsmenü und auf der Vorstandsseite verfügbar.
 Die OCR-Einstellungen für Strom stehen getrennt in der `.env` (`STROM_READING_DECIMALS`,
 `STROM_READING_DIGITS`, `STROM_PLAUSIBLE_MAX_JUMP`).
 
@@ -342,6 +342,7 @@ und im Namen der ZIP-Datei (`Zaehlerablesung_<Version>_Beta.zip`). Die App befin
 
 | Version | Änderung |
 |---|---|
+| 2026-12-30_1.35 Beta | Strom-CSV-Export heißt jetzt `Stromablesungen_<Datum>.csv` (vorher `stromablesungen_<Datum>.csv`) |
 | 2026-12-30_1.34 Beta | Wasser-CSV-Export heißt jetzt `Wasserablesungen_<Datum>.csv` (vorher `ablesungen_<Datum>.csv`) |
 | 2026-12-30_1.33 Beta | Wasserablesungen ebenfalls nach Art getrennt: Buttons **Jahresablesung erfassen** (Art `J`), **Zwischenablesung** (Art `Z`) und **Zwischenablesung informativ** (Art `ZI`) für Wasserwarte und Vorstand; neue Spalte `readings.art` (bei alten Einträgen leer); Spalte **Art** in **Letzte Wasserzählerstände** und **Letzte Ablesungen**; CSV-Exporte (Wasser und Strom) enthalten nur noch vier Spalten: Zählernummer, Ablesedatum, Art, Zählerstand |
 | 2026-12-30_1.32 Beta | Stromablesungen nach Art getrennt: Buttons **Jahresablesung erfassen** (Art `J`), **Zwischenablesung** (Art `Z`) und **Zwischenablesung informativ** (Art `ZI`) im Stromwart- und Vorstandsmenü sowie auf den Seiten; neue Spalte `strom_readings.art` (bei alten Einträgen leer); Spalte **Art** in **Letzte Stromzählerstände** und im Strom-CSV-Export |
