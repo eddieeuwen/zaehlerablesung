@@ -1,6 +1,6 @@
 # Zählerablesung (Kleingartenverein)
 
-**Version 2026-12-30_1.38 Beta**
+**Version 2026-12-30_1.39 Beta**
 
 Web-App zur Zählerablesung (Wasser- und Stromzähler) pro Garten (ca. 100 Gärten).
 Zählernummer und Zählerstand werden lokal per OCR (Tesseract) vorgeschlagen, vom Nutzer bestätigt
@@ -217,17 +217,19 @@ Beim Stromzähler läuft dieselbe Erkennung; dafür gelten `STROM_READING_DECIMA
 
 ## Unstimmigkeiten (Vorstand)
 
-Beim Speichern einer Ablesung prüft die App automatisch und vermerkt Auffälligkeiten in der Tabelle `issues`. Der Vorstand sieht sie auf der
-Vorstandsseite im Bereich **Unstimmigkeiten** (mit Zähler der offenen Fälle, auch im Menü) und markiert sie mit **Erledigt**.
+Beim Speichern einer Ablesung (Wasser und Strom) prüft die App automatisch und vermerkt Auffälligkeiten in der Tabelle `issues`
+mit der Spalte `metertype` (`Wasser` oder `Strom`). Der Vorstand sieht sie auf der
+Vorstandsseite im Bereich **Unstimmigkeiten** (mit Zähler der offenen Fälle, auch im Menü und Spalte **Metertype**) und markiert sie mit **Erledigt**.
 Der CSV-Export enthält die Unstimmigkeiten nicht. Wasserwarte (außer dem Haupt-Wasserwart) und Pächter sehen diese Liste nicht.
+Der Haupt-Wasserwart sieht nur Wasser-Unstimmigkeiten; Strom-Unstimmigkeiten sieht nur der Vorstand.
 
 | Art | Auslöser |
 |---|---|
 | Zählernummer | weicht von der hinterlegten ab (mit Hinweis, zu welchem Garten die Nummer gehört) |
 | Zählernummer fehlt (Info) | bei der Ablesung wurde keine Zählernummer angegeben |
-| Zählerstand zu niedrig | kleiner als die letzte Ablesung des Gartens |
-| Hoher Verbrauch | mehr als `PLAUSIBLE_MAX_JUMP` m³ seit der letzten Ablesung |
-| Doppelte Ablesung | für den Garten gibt es schon eine Ablesung am selben Tag |
+| Zählerstand zu niedrig | kleiner als die letzte Ablesung des Gartens (je Zählerart) |
+| Hoher Verbrauch | mehr als `PLAUSIBLE_MAX_JUMP` m³ (Wasser) bzw. `STROM_PLAUSIBLE_MAX_JUMP` kWh (Strom) seit der letzten Ablesung |
+| Doppelte Ablesung | für den Garten gibt es schon eine Ablesung am selben Tag (je Zählerart) |
 | Foto-Datum | Aufnahmedatum des Fotos weicht mehr als 3 Tage vom Ablesedatum ab |
 | OCR korrigiert (Info) | der gespeicherte Stand weicht vom OCR-Vorschlag ab |
 
@@ -345,6 +347,7 @@ und im Namen der ZIP-Datei (`Zaehlerablesung_<Version>_Beta.zip`). Die App befin
 
 | Version | Änderung |
 |---|---|
+| 2026-12-30_1.39 Beta | Unstimmigkeiten (Tabelle `issues`): Spalte `metertype` (`Wasser`/`Strom`), auch Stromablesungen werden auf Unstimmigkeiten geprüft und mit `Wasser`/`Strom` gespeichert; Anzeige mit Spalte `Metertype` |
 | 2026-12-30_1.38 Beta | Vorstandsseite und Vorstandsmenü: alle Wasser-Buttons in einer Reihe, darunter alle Strom-Buttons, darunter die beiden CSV-Exporte (Wasser und Strom) |
 | 2026-12-30_1.37 Beta | Einheitliche Tabelle `readings` für Wasser- und Stromablesungen mit neuen Spalten `metertype` (`Wasser` oder `Strom`) und `art` (`J`, `Z` oder `ZI`); bestehende Tabelle `strom_readings` wird beim Start automatisch nach `readings` übernommen (`metertype='Strom'`) und entfernt. Bezeichnungen der Arten: `J` = Jahresablesung rechnungsrelevant, `Z` = Zwischenablesung rechnungsrelevant, `ZI` = Zwischenablesung informativ (auch in Buttons und Meldungen); Vorstandstabelle **Letzte Ablesungen** zeigt beide Zählertypen mit Spalte **Metertype** |
 | 2026-12-30_1.36 Beta | Eigenes App-Icon (`icon.png`) in Grün `#1f5130` wie Kopfzeile/Buttons: erscheint im Browser-Tab (Favicon), auf dem Homescreen (Apple-Touch-Icon) und als Icon der Web-App; `Dockerfile` kopiert `icon.png` mit ins Image |

@@ -18,7 +18,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "hash":
     print(generate_password_hash(getpass.getpass("Admin-Passwort: ")))
     sys.exit()
 
-VERSION = "2026-12-30_1.38"  # Format: Datum der Änderung _ laufende Nummer
+VERSION = "2026-12-30_1.39"  # Format: Datum der Änderung _ laufende Nummer
 STAGE = "Beta"
 LESE_ART = {"J": "Jahresablesung rechnungsrelevant", "Z": "Zwischenablesung rechnungsrelevant", "ZI": "Zwischenablesung informativ"}  # Art der Ablesung (Wasser und Strom)
 DATA = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
@@ -58,7 +58,7 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS gardens(nr TEXT PRIMARY KEY, meter_no TEX
 CREATE TABLE IF NOT EXISTS photo_meta(photo TEXT PRIMARY KEY, garden_nr INTEGER, orig_name TEXT, mime TEXT, orig_bytes INTEGER,
  width INTEGER, height INTEGER, taken_at TEXT, make TEXT, model TEXT, gps_lat REAL, gps_lon REAL, uploaded_at TEXT, uploaded_by TEXT, kind TEXT DEFAULT 'wasser');
 CREATE TABLE IF NOT EXISTS ocr_results(photo TEXT PRIMARY KEY, ocr_meter_no TEXT, ocr_reading TEXT, ocr_text TEXT, engine TEXT, created_at TEXT, method TEXT, confidence REAL);
-CREATE TABLE IF NOT EXISTS issues(id INTEGER PRIMARY KEY, reading_id INTEGER, garden_nr INTEGER, kind TEXT, severity TEXT, message TEXT, created_at TEXT, resolved INTEGER DEFAULT 0, resolved_at TEXT);
+CREATE TABLE IF NOT EXISTS issues(id INTEGER PRIMARY KEY, reading_id INTEGER, garden_nr INTEGER, metertype TEXT DEFAULT 'Wasser', kind TEXT, severity TEXT, message TEXT, created_at TEXT, resolved INTEGER DEFAULT 0, resolved_at TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS readings(id INTEGER PRIMARY KEY, garden_nr INTEGER NOT NULL, metertype TEXT DEFAULT 'Wasser', meter_no TEXT, reading REAL,
  read_date TEXT NOT NULL, note TEXT DEFAULT '', photo TEXT, created_at TEXT, art TEXT DEFAULT '', FOREIGN KEY(garden_nr) REFERENCES gardens(nr));"""
@@ -94,6 +94,13 @@ DROP TABLE gardens; ALTER TABLE gardens_new RENAME TO gardens; COMMIT;""")
         if "metertype" not in rcols:
             g.db.execute("ALTER TABLE readings ADD COLUMN metertype TEXT DEFAULT 'Wasser'")
         g.db.execute("UPDATE readings SET metertype='Wasser' WHERE metertype IS NULL OR metertype=''")
+        icols = {r[1] for r in g.db.execute("PRAGMA table_info(issues)")}
+        if "metertype" not in icols:
+            g.db.execute("ALTER TABLE issues ADD COLUMN metertype TEXT DEFAULT 'Wasser'")
+        g.db.execute("UPDATE issues SET metertype='Wasser' WHERE metertype IS NULL OR metertype NOT IN ('Wasser','Strom')")
+        # Bei alten Unstimmigkeiten die Zählerart der verknüpften Ablesung übernehmen (Wasser oder Strom)
+        g.db.execute("""UPDATE issues SET metertype=(SELECT CASE WHEN r.metertype='Strom' THEN 'Strom' ELSE 'Wasser' END FROM readings r WHERE r.id=issues.reading_id)
+                        WHERE reading_id IS NOT NULL AND EXISTS(SELECT 1 FROM readings r WHERE r.id=issues.reading_id)""")
         if g.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='strom_readings'").fetchone():
             # Alte separate Stromtabelle in die gemeinsame Tabelle readings übernehmen (metertype='Strom')
             scols = {r[1] for r in g.db.execute("PRAGMA table_info(strom_readings)")}
@@ -482,22 +489,26 @@ def strom_reading_check(d, nr, value, detail=True):
     return reading_check(d, nr, value, detail, "Strom", "kWh", STROM_MAX_JUMP)
 
 
-def record_issues(d, rid, nr, meter, reading, read_date, photo):
-    """Hält Unstimmigkeiten einer Ablesung für den Vorstand fest (Tabelle issues)."""
+def record_issues(d, rid, nr, meter, reading, read_date, photo, metertype="Wasser"):
+    """Hält Unstimmigkeiten einer Ablesung (Wasser oder Strom) für den Vorstand fest (Tabelle issues)."""
+    strom = metertype == "Strom"
+    unit = "kWh" if strom else "m³"
+    max_jump = STROM_MAX_JUMP if strom else MAX_JUMP
+    decimals = STROM_READING_DECIMALS if strom else READING_DECIMALS
     found = []
-    chk = meter_check(d, nr, meter, True)
+    chk = strom_meter_check(d, nr, meter, True) if strom else meter_check(d, nr, meter, True)
     if chk["level"] == "warn":
         found.append(("Zählernummer", "warn", chk["msg"]))
     elif not meter:
         found.append(("Zählernummer fehlt", "info", "Bei der Ablesung wurde keine Zählernummer angegeben."))
-    prev = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype='Wasser' AND id<>? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr, rid)).fetchone()
+    prev = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype=? AND id<>? AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr, metertype, rid)).fetchone()
     if prev:
         delta = reading - prev["reading"]
         if delta < 0:
-            found.append(("Zählerstand zu niedrig", "warn", f"Stand {_n(reading)} m³ ist kleiner als die letzte Ablesung ({_n(prev['reading'])} m³ am {prev['read_date']})."))
-        elif delta > MAX_JUMP:
-            found.append(("Hoher Verbrauch", "warn", f"+{_n(delta)} m³ seit {prev['read_date']} (Grenze {_n(MAX_JUMP)} m³)."))
-    if d.execute("SELECT 1 FROM readings WHERE garden_nr=? AND metertype='Wasser' AND read_date=? AND id<>?", (nr, read_date, rid)).fetchone():
+            found.append(("Zählerstand zu niedrig", "warn", f"Stand {_n(reading)} {unit} ist kleiner als die letzte Ablesung ({_n(prev['reading'])} {unit} am {prev['read_date']})."))
+        elif delta > max_jump:
+            found.append(("Hoher Verbrauch", "warn", f"+{_n(delta)} {unit} seit {prev['read_date']} (Grenze {_n(max_jump)} {unit})."))
+    if d.execute("SELECT 1 FROM readings WHERE garden_nr=? AND metertype=? AND read_date=? AND id<>?", (nr, metertype, read_date, rid)).fetchone():
         found.append(("Doppelte Ablesung", "warn", f"Für Garten {nr} gibt es bereits eine Ablesung am {read_date}."))
     m = d.execute("SELECT taken_at FROM photo_meta WHERE photo=?", (photo,)).fetchone()
     if m and m["taken_at"]:
@@ -508,11 +519,11 @@ def record_issues(d, rid, nr, meter, reading, read_date, photo):
         if diff > 3:
             found.append(("Foto-Datum", "warn", f"Foto wurde am {m['taken_at'][:10]} aufgenommen, Ablesedatum ist {read_date} ({diff} Tage Abstand)."))
     o = d.execute("SELECT ocr_reading FROM ocr_results WHERE photo=?", (photo,)).fetchone()
-    if o and ocr_state(o["ocr_reading"], reading, True) == "ja":
-        found.append(("OCR korrigiert", "info", f"Die OCR erkannte {format_reading(o['ocr_reading'])} m³, gespeichert wurde {_n(reading)} m³."))
+    if o and ocr_state(o["ocr_reading"], reading, True, decimals) == "ja":
+        found.append(("OCR korrigiert", "info", f"Die OCR erkannte {format_reading(o['ocr_reading'], decimals)} {unit}, gespeichert wurde {_n(reading)} {unit}."))
     now = datetime.now().isoformat(timespec="seconds")
     for kind, sev, msg in found:
-        d.execute("INSERT INTO issues(reading_id,garden_nr,kind,severity,message,created_at) VALUES(?,?,?,?,?,?)", (rid, nr, kind, sev, msg, now))
+        d.execute("INSERT INTO issues(reading_id,garden_nr,metertype,kind,severity,message,created_at) VALUES(?,?,?,?,?,?,?)", (rid, nr, metertype, kind, sev, msg, now))
     d.commit()
 
 
@@ -707,7 +718,7 @@ def save_water_reading(d, nr, meter, reading, read_date, note, photo, art=""):
     cur = d.execute("INSERT INTO readings(garden_nr,metertype,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?,?)",
               (nr, "Wasser", meter, reading, read_date, note[:500], photo, datetime.now().isoformat(timespec="seconds"), art))
     d.commit()
-    record_issues(d, cur.lastrowid, nr, meter, reading, read_date, photo)
+    record_issues(d, cur.lastrowid, nr, meter, reading, read_date, photo, "Wasser")
     out = []
     chk = meter_check(d, nr, meter, True)
     if chk["level"] == "warn":
@@ -721,9 +732,10 @@ def save_strom_reading(d, nr, meter, reading, read_date, note, photo, art=""):
     """Speichert eine Stromablesung (metertype Strom, art J/Z/ZI) und liefert Hinweise (Zählernummer, Plausibilität)."""
     art = ableseart(art)
     last = d.execute("SELECT reading, read_date FROM readings WHERE garden_nr=? AND metertype='Strom' AND reading IS NOT NULL ORDER BY read_date DESC, id DESC LIMIT 1", (nr,)).fetchone()
-    d.execute("INSERT INTO readings(garden_nr,metertype,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?,?)",
+    cur = d.execute("INSERT INTO readings(garden_nr,metertype,meter_no,reading,read_date,note,photo,created_at,art) VALUES(?,?,?,?,?,?,?,?,?)",
               (nr, "Strom", meter, reading, read_date, note[:500], photo, datetime.now().isoformat(timespec="seconds"), art))
     d.commit()
+    record_issues(d, cur.lastrowid, nr, meter, reading, read_date, photo, "Strom")
     out = []
     chk = strom_meter_check(d, nr, meter, True)
     if chk["level"] == "warn":
@@ -1217,8 +1229,8 @@ if(gn.value) gardenLookup();
 
 
 ISSUES_HTML = """<h2 id=issues>Unstimmigkeiten{% if open_n %} <span class=badge>{{open_n}} offen</span>{% endif %}</h2>
-{% if issues %}<div class=wrap><table><tr><th>Erfasst<th>Garten<th>Art<th>Hinweis<th></tr>
-{% for i in issues %}<tr><td>{{i.created_at[:16]|replace('T',' ')}}<td>{{i.garden_nr}}<td>{{i.kind}}{% if i.severity=='info' %} (Info){% endif %}<td>{{i.message}}
+{% if issues %}<div class=wrap><table><tr><th>Erfasst<th>Garten<th>Metertype<th>Art<th>Hinweis<th></tr>
+{% for i in issues %}<tr><td>{{i.created_at[:16]|replace('T',' ')}}<td>{{i.garden_nr}}<td>{{i.metertype or '–'}}<td>{{i.kind}}{% if i.severity=='info' %} (Info){% endif %}<td>{{i.message}}
 <td><form method=post action="/issue/{{i.id}}/done"><button class=sec>Erledigt</button></form></tr>{% endfor %}</table></div>{% else %}<p>Keine offenen Unstimmigkeiten.</p>{% endif %}"""
 WART_HTML = """<h2 id=wart>Wasserwarte</h2><p>Wasserwarte erfassen Ablesungen für alle Gärten und sehen die letzten Zählerstände.
 Der Haupt-Wasserwart sieht zusätzlich den Ablesestand, bearbeitet Unstimmigkeiten und setzt die PINs der Wasserwarte 2-4.</p>
@@ -1238,8 +1250,10 @@ und sieht die letzten Stromzählerstände. Seine PIN legt der Vorstand hier fest
 def manage_ctx(d):
     """Daten für Unstimmigkeiten, Wasserwart- und Stromwart-PINs (Vorstand und Haupt-Wasserwart)."""
     hashes = wart_hashes(d)
-    return {"issues": d.execute("SELECT * FROM issues WHERE resolved=0 ORDER BY id DESC LIMIT 100").fetchall(),
-            "open_n": d.execute("SELECT COUNT(*) FROM issues WHERE resolved=0").fetchone()[0],
+    # Datenschutz: der Haupt-Wasserwart sieht nur Wasser-Unstimmigkeiten, der Vorstand alle.
+    where = "" if is_admin() else " AND metertype='Wasser'"
+    return {"issues": d.execute(f"SELECT * FROM issues WHERE resolved=0{where} ORDER BY id DESC LIMIT 100").fetchall(),
+            "open_n": d.execute(f"SELECT COUNT(*) FROM issues WHERE resolved=0{where}").fetchone()[0],
             "warts": [(n, wart_name(n), n in hashes) for n in WART_SLOTS], "wart_slots": wart_slots(),
             "strom_pin": bool(stromwart_hash(d))}
 
@@ -1258,6 +1272,9 @@ def issue_done(iid):
     if not can_manage():
         abort(403)
     d = db()
+    row = d.execute("SELECT metertype FROM issues WHERE id=?", (iid,)).fetchone()
+    if not is_admin() and row and row["metertype"] == "Strom":
+        abort(403)
     d.execute("UPDATE issues SET resolved=1, resolved_at=? WHERE id=?", (datetime.now().isoformat(timespec="seconds"), iid)); d.commit()
     return redirect(manage_home() + "#issues")
 
